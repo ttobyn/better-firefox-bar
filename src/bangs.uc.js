@@ -29,10 +29,14 @@
     if (document.getElementById("bangs-lw-style")) return;
     var style = document.createElementNS("http://www.w3.org/1999/xhtml", "style");
     style.id = "bangs-lw-style";
+    // Deliberately NOT a filled pill: monochrome themes (e.g. FoxOne) force
+    // border-radius:0 and paint icon chips transparent, which turned the
+    // filled pill into a grey rectangle. ID-scoped selectors out-specify
+    // `#urlbar *` theme rules; transparent background looks right either way.
     style.textContent = [
-      ".bangs-lw-chip{display:inline-flex;align-items:center;gap:5px;margin-inline-end:7px;padding:2px 9px;border-radius:999px;background:var(--urlbar-box-bgcolor,#dedee6);color:var(--urlbar-box-color,inherit);font-size:13px;line-height:1.5;white-space:nowrap;user-select:none;flex:none}",
-      ".bangs-lw-chip img{width:14px;height:14px;border-radius:3px;flex:none}",
-      ".bangs-lw-chip .bangs-lw-chip-ai{font-size:11px;opacity:.75}",
+      "#urlbar .bangs-lw-chip{display:inline-flex;align-items:center;gap:5px;margin-inline-end:7px;padding:1px 7px;border-radius:999px !important;background:transparent !important;color:inherit;font-size:13px;font-weight:600;line-height:1.5;white-space:nowrap;user-select:none;flex:none}",
+      "#urlbar .bangs-lw-chip img{width:14px;height:14px;border-radius:3px !important;background:transparent !important;border:none !important;outline:none !important;flex:none}",
+      "#urlbar .bangs-lw-chip .bangs-lw-chip-ai{font-size:11px;opacity:.75}",
     ].join("\n");
     document.documentElement.appendChild(style);
   }
