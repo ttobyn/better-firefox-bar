@@ -132,7 +132,6 @@ Users updating an existing install: `git pull`, then re-run the installer
 | `tools/build.mjs` | Concatenate core+glue → `dist/bangs.uc.js` |
 | `tests/` | Node unit tests + in-browser synthetic e2e probe |
 | `docs/nixos.md` | Optional declarative NixOS setup |
-| `TODO.md` | Roadmap / learning exercises |
 
 ## License
 
