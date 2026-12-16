@@ -1,8 +1,7 @@
-// ---- bangs-librewolf bootstrap (appended to mozilla.cfg) ----
-// Canonical copy. On this machine it is inlined into
-// /etc/nixos/packages.nix (librewolf override) because paths outside the
-// Nix flake are not visible to flake evaluation. Keep the two in sync;
-// nix-build verification in README uses this file via builtins.toFile.
+// ---- bangs-librewolf bootstrap ----
+// Installed by install.sh as <program-dir>/config.js (Firefox/Zen) or
+// appended to <program-dir>/mozilla.cfg (LibreWolf). Keep the marker
+// comments intact: the installer uses them for idempotent merge/uninstall.
 //
 // 1. Register <profile>/chrome/utils/chrome.manifest so profile scripts
 //    are loadable via chrome://userscripts/ (file:// is untrusted for

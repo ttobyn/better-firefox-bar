@@ -1,0 +1,37 @@
+name: update bangs list
+
+# Daily: fetch Helium's latest bangs.json snapshot, rebuild dist/, and
+# commit only if something changed. Manual runs: Actions -> Run workflow.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch, build, test
+        run: |
+          node tools/fetch-bangs.mjs
+          node tools/build.mjs
+          node --test tests/bangcore.test.mjs
+      - name: Commit updated dist
+        run: |
+          if git diff --quiet -- dist/; then
+            echo "no bang list changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/
+          git commit -m "update bangs list ($(date -u +%F))"
+          git push

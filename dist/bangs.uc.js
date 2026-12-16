@@ -1,0 +1,427 @@
+// bangs.uc.js — built by tools/build.mjs from src/bangcore.js + src/bangs.uc.js
+// DO NOT EDIT dist/bangs.uc.js directly; edit src/ and rebuild.
+// bangcore.js — pure !bang parsing/expansion logic.
+// No DOM, no Firefox APIs: this runs identically under Node (tests) and
+// inside LibreWolf's browser window (concatenated into bangs.uc.js).
+//
+// Mirrors Helium's behavior (imputnet/helium patches/helium/core/
+// add-native-bangs.patch, AutocompleteInput::SplitKeywordFromInput):
+//   - leading bang:   "!w cats"      -> Wikipedia("cats")
+//   - trailing bang:  "cats !w"      -> Wikipedia("cats")
+//   - middle bang:    "cats !w dogs" -> Wikipedia("cats dogs")
+//   - chip entry:     "!w" + Tab/Space (no query yet)
+// Trigger lookup is case-insensitive; unknown first !token wins nothing
+// (falls through to the default search, like Helium).
+(function (global) {
+  "use strict";
+
+  // Bit flags from Helium's bangs.json (`f`) / Kagi's `fmt`:
+  //   1 OPEN_BASE_PATH          empty query -> open origin "/"
+  //   2 OPEN_SNAP_DOMAIN        empty query -> open origin "/" (snap domain
+  //                             is dropped by Helium's generator, so origin
+  //                             is the best available equivalent)
+  //   4 URL_ENCODE_PLACEHOLDER  encodeURIComponent the query
+  //   8 URL_ENCODE_SPACE_TO_PLUS  encode spaces as "+" instead of "%20"
+  // When `fmt` is specified it is exhaustive; when absent (the vast
+  // majority), Kagi's documented defaults enable all four.
+  var FLAGS = {
+    OPEN_BASE_PATH: 1,
+    OPEN_SNAP_DOMAIN: 2,
+    URL_ENCODE_PLACEHOLDER: 4,
+    URL_ENCODE_SPACE_TO_PLUS: 8,
+  };
+  var DEFAULT_FLAGS =
+    FLAGS.OPEN_BASE_PATH |
+    FLAGS.OPEN_SNAP_DOMAIN |
+    FLAGS.URL_ENCODE_PLACEHOLDER |
+    FLAGS.URL_ENCODE_SPACE_TO_PLUS;
+  var PLACEHOLDER = "{searchTerms}";
+
+  function buildIndex(bangs) {
+    var index = new Map();
+    for (var i = 0; i < bangs.length; i++) {
+      var b = bangs[i];
+      if (!b || !Array.isArray(b.ts) || typeof b.u !== "string") continue;
+      var entry = {
+        name: b.s,
+        template: b.u,
+        flags: b.f === undefined ? DEFAULT_FLAGS : b.f,
+        hasFlagsField: b.f !== undefined,
+        category: b.sc || null,
+        takesQuery: b.u.indexOf(PLACEHOLDER) !== -1,
+      };
+      for (var j = 0; j < b.ts.length; j++) {
+        var trigger = String(b.ts[j]).toLowerCase();
+        if (!index.has(trigger)) index.set(trigger, entry);
+      }
+    }
+    return index;
+  }
+
+  function lookup(index, triggerToken) {
+    if (!triggerToken) return null;
+    return index.get(triggerToken.toLowerCase()) || null;
+  }
+
+  // Parse urlbar text. Returns null when there is no usable bang, else:
+  // { trigger, bang, query, position: "leading"|"trailing"|"middle",
+  //   chipEligible: bool }
+  function parse(input, index) {
+    if (typeof input !== "string" || !index) return null;
+    var text = input.replace(/^\s+/, "");
+    if (!text) return null;
+
+    // Leading bang: first token is the bang.
+    if (text.charAt(0) === "!") {
+      var leadMatch = /^!(\S+)(?:\s+([\s\S]*?))?\s*$/.exec(text);
+      if (!leadMatch) return null;
+      var leadBang = lookup(index, leadMatch[1]);
+      if (!leadBang) return null; // unknown !token: Helium falls through
+      var leadQuery = leadMatch[2] || "";
+      return {
+        trigger: leadMatch[1].toLowerCase(),
+        bang: leadBang,
+        query: leadQuery,
+        position: "leading",
+        chipEligible: leadQuery === "" ,
+      };
+    }
+
+    // Trailing / middle bang: first whitespace-prefixed !token decides.
+    var m = /\s!(\S+)/.exec(text);
+    if (!m) return null;
+    var bang = lookup(index, m[1]);
+    if (!bang) return null;
+    var bangStart = m.index + 1; // '!' position (m.index is the whitespace)
+    var bangEnd = m.index + m[0].length; // end of trigger token
+    var rest = text.slice(bangEnd);
+    if (rest.trim() === "") {
+      return {
+        trigger: m[1].toLowerCase(),
+        bang: bang,
+        query: text.slice(0, bangStart).trim(),
+        position: "trailing",
+        chipEligible: false,
+      };
+    }
+    // Middle: drop the bang token and exactly one following whitespace,
+    // matching Helium's remaining-input construction.
+    var after = text.slice(bangEnd + 1);
+    var joined = text.slice(0, bangStart) + after;
+    return {
+      trigger: m[1].toLowerCase(),
+      bang: bang,
+      query: joined.trim(),
+      position: "middle",
+      chipEligible: false,
+    };
+  }
+
+  function originSlash(template) {
+    try {
+      var url = new URL(template);
+      if (url.origin && url.origin !== "null") return url.origin + "/";
+    } catch (e) {}
+    var m = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/?#]+/.exec(template);
+    return m ? m[0] + "/" : template;
+  }
+
+  // Expand a bang template with a query, honoring its flags.
+  function expand(bang, query) {
+    var q = query == null ? "" : String(query);
+    if (
+      q === "" &&
+      (bang.flags & (FLAGS.OPEN_BASE_PATH | FLAGS.OPEN_SNAP_DOMAIN))
+    ) {
+      return originSlash(bang.template);
+    }
+    var encoded = q;
+    if (bang.flags & FLAGS.URL_ENCODE_PLACEHOLDER) {
+      encoded = encodeURIComponent(q);
+      if (bang.flags & FLAGS.URL_ENCODE_SPACE_TO_PLUS) {
+        encoded = encoded.replace(/%20/g, "+");
+      }
+    }
+    return bang.template.split(PLACEHOLDER).join(encoded);
+  }
+
+  // Prefix hints, like Helium's AddMatchingKeywordsAndBangs: shortest
+  // triggers first (then alphabetical), up to `limit` per class.
+  // `prefix` may include the leading "!".
+  function prefixMatches(prefix, index, limit) {
+    var p = String(prefix || "").replace(/^\s+/, "");
+    if (p.charAt(0) === "!") p = p.slice(1);
+    p = p.toLowerCase();
+    if (!p) return { takesQuery: [], fixedUrl: [] };
+    var takesQuery = [];
+    var fixedUrl = [];
+    index.forEach(function (bang, trigger) {
+      if (trigger.startsWith(p)) {
+        (bang.takesQuery ? takesQuery : fixedUrl).push({ trigger: trigger, bang: bang });
+      }
+    });
+    var byLenThenAlpha = function (a, b) {
+      return a.trigger.length - b.trigger.length || (a.trigger < b.trigger ? -1 : a.trigger > b.trigger ? 1 : 0);
+    };
+    takesQuery.sort(byLenThenAlpha);
+    fixedUrl.sort(byLenThenAlpha);
+    var n = limit || 8;
+    return { takesQuery: takesQuery.slice(0, n), fixedUrl: fixedUrl.slice(0, n) };
+  }
+
+  var api = {
+    FLAGS: FLAGS,
+    DEFAULT_FLAGS: DEFAULT_FLAGS,
+    PLACEHOLDER: PLACEHOLDER,
+    buildIndex: buildIndex,
+    lookup: lookup,
+    parse: parse,
+    expand: expand,
+    originSlash: originSlash,
+    prefixMatches: prefixMatches,
+  };
+
+  global.BangCore = api;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+// bangs.uc.js — LibreWolf urlbar glue for !bangs.
+// This file is concatenated after bangcore.js by tools/build.mjs into
+// dist/bangs.uc.js, which is loaded into every browser window by the
+// mozilla.cfg bootstrap (see bootstrap.js / README).
+//
+// Behavior (mirroring Helium's Chromium patches):
+//   !g <Tab|Space>   -> chip "Google" appears, "!g" text is consumed;
+//                       everything typed next is the query for Google.
+//   !g query <Enter> -> navigate straight to Google search (no chip needed)
+//   query !w <Enter> -> trailing bang, same idea
+//   Esc / empty-Backspace in chip mode -> exit chip, restore "!g" text
+//   Enter modifiers:  plain = current tab, Ctrl/Meta/Shift = new tab,
+//                     Alt = background tab
+(function () {
+  "use strict";
+  if (window.__bangsLWUC) return;
+  window.__bangsLWUC = true;
+
+  function logPref(key, value) {
+    try { Services.prefs.setStringPref("bangs.librewolf." + key, String(value)); } catch (e) {}
+  }
+
+  var index = null;      // Map<trigger, bang> once data has loaded
+  var chip = null;       // { trigger, bang, el } while chip mode is active
+  var inputEl = null;    // #urlbar-input
+  var urlbarEl = null;   // #urlbar (moz-urlbar)
+
+  function ensureStyle() {
+    if (document.getElementById("bangs-lw-style")) return;
+    var style = document.createElementNS("http://www.w3.org/1999/xhtml", "style");
+    style.id = "bangs-lw-style";
+    // Deliberately NOT a filled pill: monochrome themes (e.g. FoxOne) force
+    // border-radius:0 and paint icon chips transparent, which turned the
+    // filled pill into a grey rectangle. ID-scoped selectors out-specify
+    // `#urlbar *` theme rules; transparent background looks right either way.
+    style.textContent = [
+      "#urlbar .bangs-lw-chip{display:inline-flex;align-items:center;gap:5px;margin-inline-end:7px;padding:1px 7px;border-radius:999px !important;background:transparent !important;color:inherit;font-size:13px;font-weight:600;line-height:1.5;white-space:nowrap;user-select:none;flex:none}",
+      "#urlbar .bangs-lw-chip img{width:14px;height:14px;border-radius:3px !important;background:transparent !important;border:none !important;outline:none !important;flex:none}",
+      "#urlbar .bangs-lw-chip .bangs-lw-chip-ai{font-size:11px;opacity:.75}",
+    ].join("\n");
+    document.documentElement.appendChild(style);
+  }
+
+  function setUrlbarValue(v) {
+    try {
+      if (typeof gURLBar !== "undefined" && gURLBar) gURLBar.value = v;
+      else if (inputEl) inputEl.value = v;
+    } catch (e) {
+      if (inputEl) inputEl.value = v;
+    }
+  }
+
+  function navigate(url, where) {
+    try {
+      if (typeof openTrustedLinkIn === "function") {
+        openTrustedLinkIn(url, where);
+        return;
+      }
+      throw new Error("openTrustedLinkIn unavailable");
+    } catch (e) {
+      var browser = gBrowser && gBrowser.selectedBrowser;
+      if (browser) {
+        browser.loadURI(Services.io.newURI(url), {
+          triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+        });
+      } else {
+        logPref("naverror", e);
+      }
+    }
+  }
+
+  function dispositionFromEvent(event) {
+    if (event.altKey) return "tabshifted";
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return "tab";
+    return "current";
+  }
+
+  function enterChip(trigger, bang) {
+    if (chip || !inputEl) return;
+    ensureStyle();
+    var el = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+    el.className = "bangs-lw-chip";
+    el.title = "!" + trigger + " — press Esc to cancel";
+    var origin;
+    try { origin = new URL(bang.template).origin; } catch (e) { origin = null; }
+    if (origin && origin !== "null") {
+      var img = document.createElementNS("http://www.w3.org/1999/xhtml", "img");
+      img.src = origin + "/favicon.ico";
+      img.alt = "";
+      el.appendChild(img);
+    }
+    var label = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+    label.textContent = bang.name;
+    el.appendChild(label);
+    if (bang.category === "ai") {
+      var sparkle = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+      sparkle.className = "bangs-lw-chip-ai";
+      sparkle.textContent = "✦";
+      el.appendChild(sparkle);
+    }
+    var parent = inputEl.parentNode;
+    if (!parent) return;
+    parent.insertBefore(el, inputEl);
+    chip = { trigger: trigger, bang: bang, el: el };
+    setUrlbarValue("");
+    try { inputEl.focus(); } catch (e) {}
+  }
+
+  function exitChip(restore) {
+    if (!chip) return;
+    var trigger = chip.trigger;
+    if (chip.el && chip.el.parentNode) chip.el.parentNode.removeChild(chip.el);
+    chip = null;
+    // restore=true (Esc / empty-Backspace): put "!trigger" back in the bar
+    // so it can be edited. restore=false (blur): leave the value alone —
+    // Firefox reverts the urlbar to the page URL on blur by itself.
+    if (restore) setUrlbarValue("!" + trigger);
+  }
+
+  function onKeyDown(event) {
+    if (!index || !inputEl) return;
+
+    if (chip) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        var url = BangCore.expand(chip.bang, inputEl.value);
+        var where = dispositionFromEvent(event);
+        var el = chip.el;
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+        chip = null;
+        navigate(url, where);
+        if (where !== "current") setUrlbarValue("");
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        exitChip(true);
+      } else if (event.key === "Backspace" && inputEl.value === "") {
+        event.preventDefault();
+        event.stopPropagation();
+        exitChip(true);
+      }
+      return; // all other keys type into the query normally
+    }
+
+    var value = inputEl.value;
+    if (event.key === "Tab" || event.key === " ") {
+      var parsedForChip = BangCore.parse(value, index);
+      if (parsedForChip && parsedForChip.chipEligible) {
+        event.preventDefault();
+        event.stopPropagation();
+        enterChip(parsedForChip.trigger, parsedForChip.bang);
+      }
+      return;
+    }
+    if (event.key === "Enter") {
+      var parsed = BangCore.parse(value, index);
+      if (parsed) {
+        event.preventDefault();
+        event.stopPropagation();
+        var url2 = BangCore.expand(parsed.bang, parsed.query);
+        var where2 = dispositionFromEvent(event);
+        navigate(url2, where2);
+        if (where2 !== "current") setUrlbarValue("");
+      }
+    }
+  }
+
+  function attach() {
+    urlbarEl = document.getElementById("urlbar");
+    inputEl = document.getElementById("urlbar-input");
+    if (!urlbarEl || !inputEl) return false;
+    // Capture on the urlbar container: this runs BEFORE the input's own
+    // keydown handlers, so preventDefault/stopPropagation can preempt
+    // Firefox's Tab-accept-suggestion and Enter handling for bangs.
+    urlbarEl.addEventListener("keydown", onKeyDown, true);
+    inputEl.addEventListener("blur", function () {
+      if (chip) exitChip(false);
+    });
+    return true;
+  }
+
+  function readJsonSync(path) {
+    var f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    f.initWithPath(path);
+    var fs = Cc["@mozilla.org/network/file-input-stream;1"].createInstance(Ci.nsIFileInputStream);
+    fs.init(f, 0x01, 0, 0);
+    var cis = Cc["@mozilla.org/intl/converter-input-stream;1"].createInstance(Ci.nsIConverterInputStream);
+    cis.init(fs, "UTF-8", 8192, Ci.nsIConverterInputStream.DEFAULT_REPLACEMENT_CHARACTER);
+    var text = "";
+    var chunk = { value: null };
+    while (cis.readString(16384, chunk) > 0) text += chunk.value;
+    cis.close();
+    return text;
+  }
+
+  async function loadData() {
+    var path = PathUtils.join(PathUtils.profileDir, "chrome", "bangs.json");
+    var text;
+    try {
+      text = await IOUtils.readUTF8(path);
+    } catch (e) {
+      text = readJsonSync(path);
+    }
+    var data = JSON.parse(text);
+    index = BangCore.buildIndex(data);
+    window.__bangsLibreWolf = {
+      parse: function (s) { return BangCore.parse(s, index); },
+      expand: function (trigger, q) {
+        var bang = BangCore.lookup(index, trigger);
+        return bang ? BangCore.expand(bang, q) : null;
+      },
+      prefixMatches: function (p) { return BangCore.prefixMatches(p, index); },
+      indexSize: index.size,
+    };
+    logPref("loaded", "ok triggers=" + index.size);
+  }
+
+  function waitForUrlbar(attempts) {
+    if (attach()) {
+      try {
+        var p = inputEl && inputEl.parentNode;
+        logPref(
+          "dominfo",
+          "parent=" + (p ? p.tagName + "." + String(p.className).slice(0, 60) : "none")
+        );
+      } catch (e) {}
+      loadData().catch(function (e) { logPref("dataerror", String(e)); });
+      logPref("attached", "ok");
+    } else if (attempts < 50) {
+      setTimeout(function () { waitForUrlbar(attempts + 1); }, 100);
+    } else {
+      logPref("attacherror", "urlbar not found after polling");
+    }
+  }
+
+  waitForUrlbar(0);
+})();
