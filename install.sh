@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# LEGACY/MANUAL PATH: on this machine the profile files are now managed
+# by home-manager (/etc/nixos/home.nix, pkgs/librewolf-bangs/) — see
+# README "Update". Use this script only for new profiles or non-Nix setups.
 # Install built files into the LibreWolf profile:
 #   <profile>/chrome/JS/bangs.uc.js
 #   <profile>/chrome/bangs.json

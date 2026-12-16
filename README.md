@@ -72,8 +72,10 @@ restored; Space → chip again; query+Enter →
 - ✅ `/etc/nixos/packages.nix` edited (`librewolfWithBangs` override,
   see `git -C /etc/nixos diff packages.nix`) and the resulting derivation
   verified with the e2e test
-- ⏳ **Requires your action:** rebuild + restart (below). Until then your
-  running LibreWolf is unchanged.
+- ✅ **Permanent:** committed to `/etc/nixos` (`b15ec7f`) — Nix bootstrap
+  + home-manager declarative profile files. One `nixos-rebuild switch`
+  activates the home-manager symlinks (content identical to the
+  `install.sh` copies already in place, so the feature works either way).
 
 ## Activate
 
@@ -93,14 +95,24 @@ Verify:
 
 ## Update the bang list / script
 
-No Nix rebuild needed for data or script changes — only profile files:
+Permanent setup (since `/etc/nixos` commit `b15ec7f`): the Nix bootstrap
+(`librewolfWithBangs` in `packages.nix`) + home-manager `home.file`
+entries install `pkgs/librewolf-bangs/{bangs.uc.js,bangs.json}` into the
+profile declaratively. To update:
 
 ```sh
 cd ~/bangs-librewolf
 nix-shell -p nodejs --run "node tools/fetch-bangs.mjs && node tools/build.mjs && node --test tests/bangcore.test.mjs"
-./install.sh
-# restart LibreWolf
+cp dist/bangs.uc.js dist/bangs.json /etc/nixos/pkgs/librewolf-bangs/
+git -C /etc/nixos add pkgs/librewolf-bangs && git -C /etc/nixos commit -m 'update librewolf bangs'
+sudo nixos-rebuild switch --flake /etc/nixos#nixos
+# restart LibreWolf (or open a new window)
 ```
+
+`./install.sh` is now only for **new profiles** (different random suffix
+than `z0c6tct9.default`) or machines without the Nix setup — do not run
+it against the home-manager-managed profile, it would fight the
+store symlinks.
 
 ## Uninstall
 
