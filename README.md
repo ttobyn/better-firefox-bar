@@ -30,7 +30,7 @@ No Node/build required — prebuilt files are committed in `dist/`.
 
 **Linux / macOS**
 ```sh
-git clone https://github.com/<you>/bangs-librewolf.git
+git clone https://github.com/ttobyn/bangs-librewolf.git
 cd bangs-librewolf
 ./install.sh            # add --dry-run to preview; --browser firefox|librewolf|zen
 ```
@@ -40,7 +40,7 @@ program directory). Then **restart the browser**.
 
 **Windows** (PowerShell, as Administrator — program dir is in Program Files)
 ```powershell
-git clone https://github.com/<you>/bangs-librewolf.git
+git clone https://github.com/ttobyn/bangs-librewolf.git
 cd bangs-librewolf
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
