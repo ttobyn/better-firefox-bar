@@ -1,6 +1,6 @@
 // Build dist/bangs.uc.js = bangcore.js + bangs.uc.js glue, and sanity-check
 // syntax with node --check. Run: node tools/build.mjs
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -19,4 +19,4 @@ const out = join(root, "dist/bangs.uc.js");
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, banner + core + "\n" + glue);
 execFileSync(process.execPath, ["--check", out], { stdio: "inherit" });
-console.log(`built ${out} (${out.length} bytes)`);
+console.log(`built ${out} (${statSync(out).size} bytes)`);
