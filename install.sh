@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# bangs-librewolf installer (Linux/macOS).
+# gecko-search-shortcuts installer (Linux/macOS).
 #
 # For each detected Gecko browser (Firefox / LibreWolf / Zen) installs:
 #   program dir: bootstrap (config.js, or appended to mozilla.cfg on
-#                LibreWolf) + defaults/pref sandbox-off pref
+#                browsers that ship one) + defaults/pref sandbox-off pref
 #   profile dir: chrome/JS/bangs.uc.js, chrome/bangs.json,
 #                chrome/utils/chrome.manifest (userscripts package)
 # Then restart the browser. Existing files are backed up as *.bak-<ts>.
@@ -33,8 +33,10 @@ for f in dist/bangs.uc.js dist/bangs.json bootstrap.js; do
   [ -f "$ROOT/$f" ] || { echo "missing $f — please download/clone the full repo again (all needed files are included)" >&2; exit 1; }
 done
 
-MARK_START='// ---- bangs-librewolf bootstrap ----'
-MARK_END='// ---- end bangs-librewolf bootstrap ----'
+MARK_START='// ---- gecko-search-shortcuts bootstrap ----'
+MARK_END='// ---- end gecko-search-shortcuts bootstrap ----'
+LEGACY_START='// ---- bangs-librewolf bootstrap ----'
+LEGACY_END='// ---- end bangs-librewolf bootstrap ----'
 SANDBOX_LINE='pref("general.config.sandbox_enabled", false);'
 STAMP=$(date +%Y%m%d%H%M%S)
 SUDO_PREFIX=""
@@ -101,15 +103,17 @@ filter_file() { # file awk-program... (reads file, writes filtered back, sudo-aw
   else sudo awk "$@" "$f" > "$tmp" && sudo sh -c "cat '$tmp' > '$f'"; fi
   rm -f "$tmp"
 }
-strip_marked_block() { filter_file "$1" -v s="$MARK_START" -v e="$MARK_END" '$0==s{skip=1} !skip{print} $0==e{skip=0}'; }
+has_bootstrap_block() { [ -f "$1" ] && { grep -qF "$MARK_START" "$1" || grep -qF "$LEGACY_START" "$1"; }; }
+strip_marked_block() { filter_file "$1" -v s="$MARK_START" -v e="$MARK_END" -v ls="$LEGACY_START" -v le="$LEGACY_END" '$0==s||$0==ls{skip=1} !skip{print} $0==e||$0==le{skip=0}'; }
 
 install_program() { # dir
   local dir="$1"
   SUDO_PREFIX=""; need_sudo "$dir" && SUDO_PREFIX="sudo"
   echo "== program: $dir"
-  if [ -f "$dir/mozilla.cfg" ]; then # LibreWolf-style autoconfig
-    if grep -qF "$MARK_START" "$dir/mozilla.cfg" 2>/dev/null; then echo "  bootstrap already in mozilla.cfg";
-    else backup "$dir/mozilla.cfg"; run_sh "cat '$ROOT/bootstrap.js' >> '$dir/mozilla.cfg'"; fi
+  if [ -f "$dir/mozilla.cfg" ]; then # mozilla.cfg-style autoconfig
+    backup "$dir/mozilla.cfg"
+    if has_bootstrap_block "$dir/mozilla.cfg"; then strip_marked_block "$dir/mozilla.cfg"; echo "  replaced existing bootstrap in mozilla.cfg"; fi
+    run_sh "cat '$ROOT/bootstrap.js' >> '$dir/mozilla.cfg'"
     local pre="$dir/defaults/pref"; run_sudo mkdir -p "$pre"
     if [ -f "$pre/autoconfig.js" ]; then
       grep -q 'general.config.sandbox_enabled' "$pre/autoconfig.js" || { backup "$pre/autoconfig.js"; run_sh "printf '%s\n' '$SANDBOX_LINE' >> '$pre/autoconfig.js'"; }
@@ -117,8 +121,10 @@ install_program() { # dir
   else # Firefox/Zen-style
     local cfg="$dir/config.js"
     run_sudo mkdir -p "$dir/defaults/pref"
-    if [ -f "$cfg" ] && grep -qF "$MARK_START" "$cfg"; then echo "  bootstrap already in config.js";
-    elif [ -f "$cfg" ]; then backup "$cfg"; run_sh "cat '$ROOT/bootstrap.js' >> '$cfg'"; echo "  appended bootstrap to existing config.js";
+    if [ -f "$cfg" ]; then
+      backup "$cfg"
+      if has_bootstrap_block "$cfg"; then strip_marked_block "$cfg"; echo "  replaced existing bootstrap in config.js"; fi
+      run_sh "cat '$ROOT/bootstrap.js' >> '$cfg'"
     else run_sudo cp "$ROOT/bootstrap.js" "$cfg"; fi
     ensure_sandbox_pref "$dir/defaults/pref"
   fi
@@ -140,7 +146,7 @@ uninstall_program() { # dir
   local dir="$1"; SUDO_PREFIX=""; need_sudo "$dir" && SUDO_PREFIX="sudo"
   echo "== uninstall program: $dir"
   for f in "$dir/mozilla.cfg" "$dir/config.js"; do
-    if [ -f "$f" ] && grep -qF "$MARK_START" "$f"; then backup "$f"; strip_marked_block "$f"; echo "  removed bootstrap block from $f"; fi
+    if has_bootstrap_block "$f"; then backup "$f"; strip_marked_block "$f"; echo "  removed bootstrap block from $f"; fi
   done
   for f in "$dir/defaults/pref/config-prefs.js" "$dir/defaults/pref/autoconfig.js"; do
     if [ -f "$f" ] && grep -qF "$SANDBOX_LINE" "$f"; then backup "$f"; filter_file "$f" -v v="$SANDBOX_LINE" '$0!=v'; echo "  removed sandbox pref from $f"; fi
@@ -187,4 +193,4 @@ if [ "$INSTALLED_ANY" = 0 ]; then
   echo "Error: nothing was installed (no usable browser found above). Nothing was changed." >&2; exit 1;
 fi
 if [ "$UNINSTALL" = 1 ]; then echo "Uninstalled. Restart the browser."
-else echo "Done. Restart the browser, then check about:config -> bangs.librewolf.loaded (expect: ok triggers=...)"; fi
+else echo "Done. Restart the browser, then check about:config -> bangs.loaded (expect: ok triggers=...)"; fi

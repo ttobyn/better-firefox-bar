@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  bangs-librewolf installer (Windows).
+  gecko-search-shortcuts installer (Windows).
   Mirrors install.sh: installs the program-dir bootstrap + sandbox pref and
   the profile files (chrome/JS/bangs.uc.js, chrome/bangs.json,
   chrome/utils/chrome.manifest) for Firefox / LibreWolf / Zen.
@@ -19,8 +19,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
-$MarkStart = '// ---- bangs-librewolf bootstrap ----'
-$MarkEnd = '// ---- end bangs-librewolf bootstrap ----'
+$MarkStart = '// ---- gecko-search-shortcuts bootstrap ----'
+$MarkEnd = '// ---- end gecko-search-shortcuts bootstrap ----'
+$LegacyStart = '// ---- bangs-librewolf bootstrap ----'
+$LegacyEnd = '// ---- end bangs-librewolf bootstrap ----'
 $SandboxLine = 'pref("general.config.sandbox_enabled", false);'
 $Stamp = Get-Date -Format 'yyyyMMddHHmmss'
 $script:InstalledAny = $false
@@ -97,8 +99,9 @@ function Install-Program($dir) {
   $moz = Join-Path $dir 'mozilla.cfg'; $cfg = Join-Path $dir 'config.js'
   $boot = Get-Content (Join-Path $Root 'bootstrap.js') -Raw
   if (Test-Path $moz) {
-    if ((Get-Content $moz -Raw) -match [regex]::Escape($MarkStart)) { Say '  bootstrap already in mozilla.cfg' }
-    else { Backup $moz; Run { Add-Content -Path $moz -Value $boot -Encoding ascii } "append bootstrap to mozilla.cfg" }
+    Backup $moz
+    if (Has-Block $moz) { Strip-Block $moz; Say '  replaced existing bootstrap in mozilla.cfg' }
+    Run { Add-Content -Path $moz -Value $boot -Encoding ascii } "append bootstrap to mozilla.cfg"
     $pre = Join-Path $dir 'defaults\pref'; $ac = Join-Path $pre 'autoconfig.js'
     Run { New-Item -ItemType Directory -Force -Path $pre | Out-Null } "mkdir $pre"
     if (Test-Path $ac) {
@@ -107,8 +110,11 @@ function Install-Program($dir) {
   } else {
     $pre = Join-Path $dir 'defaults\pref'
     Run { New-Item -ItemType Directory -Force -Path $pre | Out-Null } "mkdir $pre"
-    if ((Test-Path $cfg) -and ((Get-Content $cfg -Raw) -match [regex]::Escape($MarkStart))) { Say '  bootstrap already in config.js' }
-    elseif (Test-Path $cfg) { Backup $cfg; Run { Add-Content -Path $cfg -Value $boot -Encoding ascii } 'append bootstrap to config.js' }
+    if (Test-Path $cfg) {
+      Backup $cfg
+      if (Has-Block $cfg) { Strip-Block $cfg; Say '  replaced existing bootstrap in config.js' }
+      Run { Add-Content -Path $cfg -Value $boot -Encoding ascii } 'append bootstrap to config.js'
+    }
     else { Run { Copy-Item (Join-Path $Root 'bootstrap.js') $cfg } "cp bootstrap.js config.js" }
     Ensure-SandboxPref $pre
   }
@@ -128,15 +134,22 @@ function Install-Profile($dir) {
   else { Run { Set-Content -Path $man -Value 'content userscripts ../JS/' -Encoding ascii } 'write chrome.manifest' }
 }
 
+function Has-Block($f) {
+  if (-not (Test-Path $f)) { return $false }
+  $text = Get-Content $f -Raw
+  if (-not $text) { return $false }
+  return $text.Contains($MarkStart) -or $text.Contains($LegacyStart)
+}
 function Strip-Block($f) {
   $text = Get-Content $f -Raw
   $text = $text -replace "(?s)$( [regex]::Escape($MarkStart) ).*?$( [regex]::Escape($MarkEnd) )\r?\n?", ''
+  $text = $text -replace "(?s)$( [regex]::Escape($LegacyStart) ).*?$( [regex]::Escape($LegacyEnd) )\r?\n?", ''
   Run { Set-Content -Path $f -Value $text -Encoding ascii -NoNewline } "strip bootstrap block from $f"
 }
 function Uninstall-Program($dir) {
   Say "== uninstall program: $dir"; if (-not $DryRun) { Admin-OrDie }
   foreach ($f in @((Join-Path $dir 'mozilla.cfg'), (Join-Path $dir 'config.js'))) {
-    if ((Test-Path $f) -and ((Get-Content $f -Raw) -match [regex]::Escape($MarkStart))) { Backup $f; Strip-Block $f }
+    if (Has-Block $f) { Backup $f; Strip-Block $f }
   }
   foreach ($f in @((Join-Path $dir 'defaults\pref\config-prefs.js'), (Join-Path $dir 'defaults\pref\autoconfig.js'))) {
     if ((Test-Path $f) -and (Select-String -Path $f -Pattern ([regex]::Escape($SandboxLine)) -Quiet)) {
@@ -178,4 +191,4 @@ switch ($Browser) {
 }
 if (-not $InstalledAny) { throw 'Nothing installed (no usable browser found above). Nothing was changed.' }
 if ($Uninstall) { Say 'Uninstalled. Restart the browser.' }
-else { Say 'Done. Restart the browser, then check about:config -> bangs.librewolf.loaded' }
+else { Say 'Done. Restart the browser, then check about:config -> bangs.loaded' }

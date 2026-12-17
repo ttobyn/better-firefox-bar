@@ -1,6 +1,6 @@
-// ---- bangs-librewolf bootstrap ----
+// ---- gecko-search-shortcuts bootstrap ----
 // Installed by install.sh as <program-dir>/config.js (Firefox/Zen) or
-// appended to <program-dir>/mozilla.cfg (LibreWolf). Keep the marker
+// appended to <program-dir>/mozilla.cfg (browsers that ship one). Keep the marker
 // comments intact: the installer uses them for idempotent merge/uninstall.
 //
 // 1. Register <profile>/chrome/utils/chrome.manifest so profile scripts
@@ -33,13 +33,13 @@ try {
               if (attempts < 100) win.setTimeout(tryLoad, 100);
               return;
             }
-            if (win.__bangsLibreWolfLoaded) return;
-            win.__bangsLibreWolfLoaded = true;
+            if (win.__bangsBootstrapLoaded) return;
+            win.__bangsBootstrapLoaded = true;
             Services.scriptloader.loadSubScriptWithOptions(
               "chrome://userscripts/content/bangs.uc.js",
               { target: win, ignoreCache: true });
           } catch (e) {
-            try { Services.prefs.setStringPref("bangs.librewolf.loaderror", String(e)); } catch (_) {}
+            try { Services.prefs.setStringPref("bangs.loaderror", String(e)); } catch (_) {}
           }
         };
         tryLoad();
@@ -50,4 +50,4 @@ try {
   Cc["@mozilla.org/observer-service;1"].getService(Ci.nsIObserverService)
     .addObserver(bangsBootstrapObserver, "domwindowopened", false);
 } catch (e) {}
-// ---- end bangs-librewolf bootstrap ----
+// ---- end gecko-search-shortcuts bootstrap ----

@@ -1,6 +1,6 @@
 # Gecko Search Shortcuts
 
-`!bang` search shortcuts for the Firefox/LibreWolf/Zen address bar. 13,417 shortcuts (Helium/Kagi list).
+`!bang` search shortcuts for the address bar of Firefox and other Gecko browsers (installer supports Firefox, LibreWolf, Zen). 13,417 shortcuts (Helium/Kagi list).
 
 **Note:** this installs a privileged browser script and disables Firefox's autoconfig sandbox. Only install code you trust.
 

@@ -200,11 +200,11 @@
 //                     Alt = background tab
 (function () {
   "use strict";
-  if (window.__bangsLWUC) return;
-  window.__bangsLWUC = true;
+  if (window.__bangsUserScript) return;
+  window.__bangsUserScript = true;
 
   function logPref(key, value) {
-    try { Services.prefs.setStringPref("bangs.librewolf." + key, String(value)); } catch (e) {}
+    try { Services.prefs.setStringPref("bangs." + key, String(value)); } catch (e) {}
   }
 
   var index = null;      // Map<trigger, bang> once data has loaded
@@ -213,17 +213,17 @@
   var urlbarEl = null;   // #urlbar (moz-urlbar)
 
   function ensureStyle() {
-    if (document.getElementById("bangs-lw-style")) return;
+    if (document.getElementById("bangs-style")) return;
     var style = document.createElementNS("http://www.w3.org/1999/xhtml", "style");
-    style.id = "bangs-lw-style";
+    style.id = "bangs-style";
     // Deliberately NOT a filled pill: monochrome themes (e.g. FoxOne) force
     // border-radius:0 and paint icon chips transparent, which turned the
     // filled pill into a grey rectangle. ID-scoped selectors out-specify
     // `#urlbar *` theme rules; transparent background looks right either way.
     style.textContent = [
-      "#urlbar .bangs-lw-chip{display:inline-flex;align-items:center;gap:5px;margin-inline-end:7px;padding:1px 7px;border-radius:999px !important;background:transparent !important;color:inherit;font-size:13px;font-weight:600;line-height:1.5;white-space:nowrap;user-select:none;flex:none}",
-      "#urlbar .bangs-lw-chip img{width:14px;height:14px;border-radius:3px !important;background:transparent !important;border:none !important;outline:none !important;flex:none}",
-      "#urlbar .bangs-lw-chip .bangs-lw-chip-ai{font-size:11px;opacity:.75}",
+      "#urlbar .bangs-chip{display:inline-flex;align-items:center;gap:5px;margin-inline-end:7px;padding:1px 7px;border-radius:999px !important;background:transparent !important;color:inherit;font-size:13px;font-weight:600;line-height:1.5;white-space:nowrap;user-select:none;flex:none}",
+      "#urlbar .bangs-chip img{width:14px;height:14px;border-radius:3px !important;background:transparent !important;border:none !important;outline:none !important;flex:none}",
+      "#urlbar .bangs-chip .bangs-chip-ai{font-size:11px;opacity:.75}",
     ].join("\n");
     document.documentElement.appendChild(style);
   }
@@ -266,7 +266,7 @@
     if (chip || !inputEl) return;
     ensureStyle();
     var el = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
-    el.className = "bangs-lw-chip";
+    el.className = "bangs-chip";
     el.title = "!" + trigger + " — press Esc to cancel";
     var origin;
     try { origin = new URL(bang.template).origin; } catch (e) { origin = null; }
@@ -281,7 +281,7 @@
     el.appendChild(label);
     if (bang.category === "ai") {
       var sparkle = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
-      sparkle.className = "bangs-lw-chip-ai";
+      sparkle.className = "bangs-chip-ai";
       sparkle.textContent = "✦";
       el.appendChild(sparkle);
     }
@@ -391,7 +391,7 @@
     }
     var data = JSON.parse(text);
     index = BangCore.buildIndex(data);
-    window.__bangsLibreWolf = {
+    window.__bangs = {
       parse: function (s) { return BangCore.parse(s, index); },
       expand: function (trigger, q) {
         var bang = BangCore.lookup(index, trigger);
