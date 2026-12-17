@@ -17,7 +17,7 @@ cd "$(dirname "$0")"
 ROOT="$PWD"
 
 BROWSER="auto"; PROGRAM_DIR="${BANGS_PROGRAM_DIR:-}"; PROFILE_DIR="${BANGS_PROFILE_DIR:-}"
-DRY_RUN=0; UNINSTALL=0; NO_SUDO=0
+DRY_RUN=0; UNINSTALL=0; NO_SUDO=0; INSTALLED_ANY=0
 while [ $# -gt 0 ]; do case "$1" in
   --browser) BROWSER="${2:?--browser needs a value}"; shift 2;;
   --program-dir) PROGRAM_DIR="${2:?--program-dir needs a value}"; shift 2;;
@@ -69,9 +69,9 @@ profile_from_ini() { # profiles.ini -> absolute dir of default (or first) profil
 
 candidate_paths() { # browser -> program dirs and profile roots (same list, filtered by caller)
   case "$(uname -s):$1" in
-    Linux:firefox) printf '%s\n' /usr/lib/firefox /usr/lib64/firefox "$HOME/.mozilla/firefox" "$HOME/snap/firefox/common/.mozilla/firefox";;
-    Linux:librewolf) printf '%s\n' /usr/lib/librewolf /usr/lib64/librewolf "$HOME/.librewolf" "${XDG_CONFIG_HOME:-$HOME/.config}/librewolf/librewolf";;
-    Linux:zen) printf '%s\n' /usr/lib/zen "$HOME/.zen";;
+    Linux:firefox) printf '%s\n' /usr/lib/firefox /usr/lib64/firefox /run/current-system/sw/lib/firefox "$HOME/.nix-profile/lib/firefox" "$HOME/.mozilla/firefox" "${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox" "$HOME/snap/firefox/common/.mozilla/firefox";;
+    Linux:librewolf) printf '%s\n' /usr/lib/librewolf /usr/lib64/librewolf /run/current-system/sw/lib/librewolf "$HOME/.nix-profile/lib/librewolf" "$HOME/.librewolf" "${XDG_CONFIG_HOME:-$HOME/.config}/librewolf/librewolf";;
+    Linux:zen) printf '%s\n' /usr/lib/zen /run/current-system/sw/lib/zen "$HOME/.zen" "${XDG_CONFIG_HOME:-$HOME/.config}/zen";;
     Darwin:firefox) printf '%s\n' "/Applications/Firefox.app/Contents/Resources" "$HOME/Library/Application Support/Firefox";;
     Darwin:librewolf) printf '%s\n' "/Applications/LibreWolf.app/Contents/Resources" "$HOME/.librewolf" "$HOME/Library/Application Support/LibreWolf";;
     Darwin:zen) printf '%s\n' "/Applications/Zen.app/Contents/Resources" "$HOME/.zen" "$HOME/Library/Application Support/Zen";;
@@ -164,8 +164,16 @@ do_browser() { # name
   else ini=$(find_profile_ini "$name" || true); [ -n "$ini" ] && prof=$(profile_from_ini "$ini" || true); fi
   if [ -z "$prog" ]; then echo "== $name: no program dir found, skipped (use --program-dir)"; return 0; fi
   if [ -z "$prof" ]; then echo "== $name: program=$prog but no profile found, skipped (use --profile-dir)"; return 0; fi
+  local resolved; resolved=$(readlink -f "$prog" 2>/dev/null || echo "$prog")
+  case "$resolved" in
+    */nix/store/*)
+      echo "== $name: $prog is in the Nix store (read-only) — cannot install there." >&2
+      echo "   On NixOS: override the browser package to append bootstrap.js to its mozilla.cfg (and add the sandbox pref to defaults/pref/autoconfig.js), then copy dist/bangs.uc.js and dist/bangs.json into the profile's chrome/ folder." >&2
+      return 0;;
+  esac
   if [ "$UNINSTALL" = 1 ]; then uninstall_program "$prog"; uninstall_profile "$prof";
   else install_program "$prog"; install_profile "$prof"; fi
+  INSTALLED_ANY=1
   echo "== $name: done"
 }
 
@@ -175,5 +183,8 @@ case "$BROWSER" in
   *) echo "unknown --browser: $BROWSER" >&2; exit 2;;
 esac
 
+if [ "$INSTALLED_ANY" = 0 ]; then
+  echo "Error: nothing was installed (no usable browser found above). Nothing was changed." >&2; exit 1;
+fi
 if [ "$UNINSTALL" = 1 ]; then echo "Uninstalled. Restart the browser."
 else echo "Done. Restart the browser, then check about:config -> bangs.librewolf.loaded (expect: ok triggers=...)"; fi

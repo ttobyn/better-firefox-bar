@@ -23,6 +23,7 @@ $MarkStart = '// ---- bangs-librewolf bootstrap ----'
 $MarkEnd = '// ---- end bangs-librewolf bootstrap ----'
 $SandboxLine = 'pref("general.config.sandbox_enabled", false);'
 $Stamp = Get-Date -Format 'yyyyMMddHHmmss'
+$script:InstalledAny = $false
 
 function Say($m) { Write-Host $m }
 function Run([scriptblock]$sb, [string]$desc) {
@@ -164,6 +165,7 @@ function Do-Browser($name) {
   if (-not $prof) { Say "== ${name}: program=$prog but no profile found, skipped (use -ProfileDir)"; return }
   if ($Uninstall) { Uninstall-Program $prog; Uninstall-Profile $prof }
   else { Install-Program $prog; Install-Profile $prof }
+  $script:InstalledAny = $true
   Say "== ${name}: done"
 }
 
@@ -174,5 +176,6 @@ switch ($Browser) {
   'auto' { foreach ($b in @('firefox','librewolf','zen')) { Do-Browser $b } }
   default { Do-Browser $Browser }
 }
+if (-not $InstalledAny) { throw 'Nothing installed (no usable browser found above). Nothing was changed.' }
 if ($Uninstall) { Say 'Uninstalled. Restart the browser.' }
 else { Say 'Done. Restart the browser, then check about:config -> bangs.librewolf.loaded' }
