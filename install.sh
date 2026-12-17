@@ -25,12 +25,12 @@ while [ $# -gt 0 ]; do case "$1" in
   --dry-run) DRY_RUN=1; shift;;
   --uninstall) UNINSTALL=1; shift;;
   --no-sudo) NO_SUDO=1; shift;;
-  -h|--help) sed -n '2,19p' "$0"; exit 0;;
+  -h|--help) sed -n '2,14p' "$0"; exit 0;;
   *) echo "unknown arg: $1 (try --help)" >&2; exit 2;;
 esac; done
 
 for f in dist/bangs.uc.js dist/bangs.json bootstrap.js; do
-  [ -f "$ROOT/$f" ] || { echo "missing $f — clone the repo (dist/ is committed) or run tools/fetch-bangs.mjs first" >&2; exit 1; }
+  [ -f "$ROOT/$f" ] || { echo "missing $f — please download/clone the full repo again (all needed files are included)" >&2; exit 1; }
 done
 
 MARK_START='// ---- bangs-librewolf bootstrap ----'
@@ -45,7 +45,7 @@ run_sudo() { if [ "$DRY_RUN" = 1 ]; then echo "DRY: ${SUDO_PREFIX:+$SUDO_PREFIX 
 run_sh() { local s="$1"; if [ "$DRY_RUN" = 1 ]; then echo "DRY: sh -c $s";
   elif [ -n "$SUDO_PREFIX" ]; then echo "+ sudo sh -c $s"; sudo sh -c "$s"; else echo "+ sh -c $s"; sh -c "$s"; fi; }
 backup() { if [ -f "$1" ] && [ "$DRY_RUN" = 0 ]; then cp "$1" "$1.bak-$STAMP" && echo "backup: $1.bak-$STAMP"; fi; }
-need_sudo() { [ "$NO_SUDO" = 1 ] || [ ! -w "$1" ]; }
+need_sudo() { [ "$NO_SUDO" = 0 ] && [ ! -w "$1" ]; }
 
 profile_from_ini() { # profiles.ini -> absolute dir of default (or first) profile
   local ini="$1" fb_path="" fb_rel="1" def_path="" def_rel="1"

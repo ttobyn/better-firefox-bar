@@ -1,8 +1,9 @@
-// bangs.uc.js — built by tools/build.mjs from src/bangcore.js + src/bangs.uc.js
-// DO NOT EDIT dist/bangs.uc.js directly; edit src/ and rebuild.
+// bangs.uc.js — address-bar search shortcuts for Firefox-family browsers.
+// This is the shipped file: bang parsing/expansion logic first, then the
+// urlbar glue. It is loaded into every browser window by the bootstrap
+// (see bootstrap.js).
 // bangcore.js — pure !bang parsing/expansion logic.
-// No DOM, no Firefox APIs: this runs identically under Node (tests) and
-// inside LibreWolf's browser window (concatenated into bangs.uc.js).
+// No DOM, no Firefox APIs in this first part.
 //
 // Mirrors Helium's behavior (imputnet/helium patches/helium/core/
 // add-native-bangs.patch, AutocompleteInput::SplitKeywordFromInput):
@@ -187,10 +188,7 @@
   }
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
-// bangs.uc.js — LibreWolf urlbar glue for !bangs.
-// This file is concatenated after bangcore.js by tools/build.mjs into
-// dist/bangs.uc.js, which is loaded into every browser window by the
-// mozilla.cfg bootstrap (see bootstrap.js / README).
+// bangs.uc.js — urlbar glue for !bangs (second part of this file).
 //
 // Behavior (mirroring Helium's Chromium patches):
 //   !g <Tab|Space>   -> chip "Google" appears, "!g" text is consumed;

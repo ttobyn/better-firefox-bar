@@ -1,7 +1,12 @@
 name: update bangs list
 
-# Daily: fetch Helium's latest bangs.json snapshot, rebuild dist/, and
-# commit only if something changed. Manual runs: Actions -> Run workflow.
+# Daily: fetch Helium's latest bangs.json, validate it, and commit
+# dist/bangs.json only if something changed.
+# Manual runs: Actions -> Run workflow.
+#
+# This workflow is self-contained on purpose: this repo ships only the
+# built files in dist/, so the fetch/validate logic lives here rather
+# than in a tools/ folder. A list update never changes bangs.uc.js.
 
 on:
   schedule:
@@ -19,12 +24,51 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Fetch, build, test
+      - name: Fetch and validate latest bangs list
         run: |
-          node tools/fetch-bangs.mjs
-          node tools/build.mjs
-          node --test tests/bangcore.test.mjs
-      - name: Commit updated dist
+          node <<'NODE'
+          const { writeFileSync } = require("fs");
+          (async () => {
+            const url = "https://services.helium.imput.net/bangs.json";
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`fetch failed: HTTP ${res.status}`);
+            const raw = await res.text();
+            // Upstream serves // comments and trailing commas; strip both
+            // so the result is strict JSON.
+            const text = raw
+              .split("\n")
+              .filter((line) => !line.startsWith("//"))
+              .join("\n")
+              .replace(/,(\s*[\]}])/g, "$1");
+            const bangs = JSON.parse(text);
+            if (!Array.isArray(bangs)) throw new Error("top level is not an array");
+            const problems = [];
+            const seen = new Set();
+            let triggers = 0;
+            bangs.forEach((b, i) => {
+              const where = `entry ${i} (${b.s ?? "?"})`;
+              if (typeof b.s !== "string" || !b.s) problems.push(`${where}: missing/bad s`);
+              if (!Array.isArray(b.ts) || b.ts.length === 0) problems.push(`${where}: missing/bad ts`);
+              if (typeof b.u !== "string" || !b.u) problems.push(`${where}: missing/bad u`);
+              for (const t of b.ts ?? []) {
+                triggers++;
+                if (t !== String(t).toLowerCase()) problems.push(`${where}: trigger not lowercase: ${t}`);
+                if (seen.has(t)) problems.push(`duplicate trigger !${t}`);
+                else seen.add(t);
+              }
+            });
+            const g = bangs.find((b) => Array.isArray(b.ts) && b.ts.includes("g"));
+            if (!g || g.s !== "Google") problems.push("sanity check failed: !g is not Google");
+            if (triggers < 10000) problems.push(`sanity check failed: only ${triggers} triggers`);
+            if (problems.length) {
+              console.error(problems.slice(0, 20).join("\n"));
+              process.exit(1);
+            }
+            writeFileSync("dist/bangs.json", JSON.stringify(bangs) + "\n");
+            console.log(`updated dist/bangs.json: ${bangs.length} entries, ${triggers} triggers`);
+          })().catch((e) => { console.error(e); process.exit(1); });
+          NODE
+      - name: Commit updated list
         run: |
           if git diff --quiet -- dist/; then
             echo "no bang list changes"
