@@ -11,13 +11,15 @@
 # Usage:
 #   ./install.sh [--browser firefox|librewolf|zen] [--program-dir DIR]
 #                [--profile-dir DIR] [--dry-run] [--uninstall] [--no-sudo]
+#                [--theme]  also install the optional compact-urlbar theme
+#                           (extras/compact-urlbar/*.css + stylesheets pref)
 # Env overrides: BANGS_PROGRAM_DIR, BANGS_PROFILE_DIR
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
 
 BROWSER="auto"; PROGRAM_DIR="${BANGS_PROGRAM_DIR:-}"; PROFILE_DIR="${BANGS_PROFILE_DIR:-}"
-DRY_RUN=0; UNINSTALL=0; NO_SUDO=0; INSTALLED_ANY=0
+DRY_RUN=0; UNINSTALL=0; NO_SUDO=0; THEME=0; INSTALLED_ANY=0
 while [ $# -gt 0 ]; do case "$1" in
   --browser) BROWSER="${2:?--browser needs a value}"; shift 2;;
   --program-dir) PROGRAM_DIR="${2:?--program-dir needs a value}"; shift 2;;
@@ -25,13 +27,19 @@ while [ $# -gt 0 ]; do case "$1" in
   --dry-run) DRY_RUN=1; shift;;
   --uninstall) UNINSTALL=1; shift;;
   --no-sudo) NO_SUDO=1; shift;;
-  -h|--help) sed -n '2,14p' "$0"; exit 0;;
+  --theme) THEME=1; shift;;
+  -h|--help) sed -n '2,16p' "$0"; exit 0;;
   *) echo "unknown arg: $1 (try --help)" >&2; exit 2;;
 esac; done
 
 for f in dist/bangs.uc.js dist/bangs.json bootstrap.js; do
   [ -f "$ROOT/$f" ] || { echo "missing $f — please download/clone the full repo again (all needed files are included)" >&2; exit 1; }
 done
+if [ "$THEME" = 1 ]; then
+  for f in extras/compact-urlbar/userChrome.css extras/compact-urlbar/userContent.css; do
+    [ -f "$ROOT/$f" ] || { echo "missing $f — please download/clone the full repo again" >&2; exit 1; }
+  done
+fi
 
 MARK_START='// ---- gecko-search-shortcuts bootstrap ----'
 MARK_END='// ---- end gecko-search-shortcuts bootstrap ----'
@@ -140,6 +148,15 @@ install_profile() { # dir
   if [ -f "$man" ] && grep -q '^content userscripts' "$man"; then echo "  chrome.manifest already registers userscripts";
   elif [ -f "$man" ]; then backup "$man"; run_sh "printf 'content userscripts ../JS/\n' >> '$man'";
   else run_sh "printf 'content userscripts ../JS/\n' > '$man'"; fi
+  if [ "$THEME" = 1 ]; then
+    echo "== theme: $dir"
+    backup "$dir/chrome/userChrome.css"; run cp "$ROOT/extras/compact-urlbar/userChrome.css" "$dir/chrome/userChrome.css"
+    backup "$dir/chrome/userContent.css"; run cp "$ROOT/extras/compact-urlbar/userContent.css" "$dir/chrome/userContent.css"
+    local uj="$dir/user.js" prefline='user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
+    if [ -f "$uj" ] && grep -q 'legacyUserProfileCustomizations.stylesheets' "$uj"; then echo "  user.js already enables stylesheets";
+    elif [ -f "$uj" ]; then backup "$uj"; run_sh "printf '%s\n' '$prefline' >> '$uj'";
+    else run_sh "printf '%s\n' '$prefline' > '$uj'"; fi
+  fi
 }
 
 uninstall_program() { # dir
@@ -161,6 +178,13 @@ uninstall_profile() { # dir
     bak=$(ls -t "$f".bak-* 2>/dev/null | head -1 || true)
     if [ -n "$bak" ]; then run cp "$bak" "$f"; echo "  restored $bak"; else run rm -f "$f"; fi
   done
+  if [ "$THEME" = 1 ]; then
+    for f in "$dir/chrome/userChrome.css" "$dir/chrome/userContent.css"; do
+      [ -f "$f" ] || continue
+      bak=$(ls -t "$f".bak-* 2>/dev/null | head -1 || true)
+      if [ -n "$bak" ]; then run cp "$bak" "$f"; echo "  restored $bak"; else run rm -f "$f"; fi
+    done
+  fi
 }
 
 do_browser() { # name
@@ -193,4 +217,4 @@ if [ "$INSTALLED_ANY" = 0 ]; then
   echo "Error: nothing was installed (no usable browser found above). Nothing was changed." >&2; exit 1;
 fi
 if [ "$UNINSTALL" = 1 ]; then echo "Uninstalled. Restart the browser."
-else echo "Done. Restart the browser, then check about:config -> bangs.loaded (expect: ok triggers=...)"; fi
+else echo "Done. Restart the browser, then check about:config -> bangs.attached (expect: ok; bangs.loaded triggers=... appears after the first ! is typed)"; fi

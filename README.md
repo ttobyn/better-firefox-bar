@@ -76,6 +76,10 @@ home-manager.users.you = {
 };
 ```
 
+Optional extra: `extras/compact-urlbar/` — a compact one-line URL bar
+theme (monochrome, square, URL bar hugs its text). Install with
+`./install.sh --theme`, or Nix `theme = true;`. See its README.
+
 (`zenWithSearchShortcuts` appears when your nixpkgs has a
 `zen-browser` package; otherwise wrap any Zen package with
 `gecko-search-shortcuts.lib.<system>.mkWrappedBrowser { package = …; }`.)

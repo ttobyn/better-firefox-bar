@@ -56,6 +56,8 @@ let
       defaultRoots.${cfg.browser};
 
   profiles = if cfg.profiles != [ ] then cfg.profiles else hmProfiles;
+
+  hmManaged = hmBrowser != null && hmBrowser.enable;
 in
 {
   options.programs.gecko-search-shortcuts = {
@@ -102,16 +104,43 @@ in
         time (so a plain package plus `enable = true;` just works).
       '';
     };
+
+    theme.enable = lib.mkEnableOption ''
+      the optional compact one-line URL bar theme
+      (extras/compact-urlbar: userChrome.css + userContent.css, monochrome
+      and square, URL bar hugs its text). The required
+      toolkit.legacyUserProfileCustomizations.stylesheets pref is set
+      for you unless the browser is HM-managed (programs.firefox /
+      programs.librewolf), where HM owns user.js — there, add
+      settings."toolkit.legacyUserProfileCustomizations.stylesheets" = true
+      to your profile(s) yourself.
+    '';
   };
 
   config = lib.mkIf cfg.enable {
     # Declarative path: profiles are known at eval time.
-    home.file = lib.mkMerge (map (profile: {
-      "${root}/${profile}/chrome/JS/bangs.uc.js".source = ../dist/bangs.uc.js;
-      "${root}/${profile}/chrome/bangs.json".source = ../dist/bangs.json;
-      "${root}/${profile}/chrome/utils/chrome.manifest".text =
-        "content userscripts ../JS/\n";
-    }) profiles);
+    home.file = lib.mkMerge (
+      map (profile: {
+        "${root}/${profile}/chrome/JS/bangs.uc.js".source = ../dist/bangs.uc.js;
+        "${root}/${profile}/chrome/bangs.json".source = ../dist/bangs.json;
+        "${root}/${profile}/chrome/utils/chrome.manifest".text =
+          "content userscripts ../JS/\n";
+      }) profiles
+      ++ lib.optional cfg.theme.enable (lib.mkMerge (map (profile: {
+        "${root}/${profile}/chrome/userChrome.css".source =
+          ../extras/compact-urlbar/userChrome.css;
+        "${root}/${profile}/chrome/userContent.css".source =
+          ../extras/compact-urlbar/userContent.css;
+      }) profiles))
+      # Stylesheets pref for non-HM-managed browsers (explicit profiles):
+      # a one-line user.js. Existing user.js files are backed up by
+      # Home Manager (backupFileExtension) where configured.
+      ++ lib.optional (cfg.theme.enable && !hmManaged)
+        (lib.mkMerge (map (profile: {
+          "${root}/${profile}/user.js".text =
+            "user_pref(\"toolkit.legacyUserProfileCustomizations.stylesheets\", true);\n";
+        }) profiles))
+    );
 
     # Fallback path: no profiles known at eval time (plain browser package,
     # no programs.firefox/librewolf). Discover the default profile from
@@ -155,6 +184,18 @@ in
               mkdir -p "$dir/chrome/JS" "$dir/chrome/utils"
               cp -f ${../dist/bangs.uc.js} "$dir/chrome/JS/bangs.uc.js"
               cp -f ${../dist/bangs.json} "$dir/chrome/bangs.json"
+              if [ "${if cfg.theme.enable then "1" else "0"}" = "1" ]; then
+                cp -f ${../extras/compact-urlbar/userChrome.css} "$dir/chrome/userChrome.css"
+                cp -f ${../extras/compact-urlbar/userContent.css} "$dir/chrome/userContent.css"
+                prefline='user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
+                if grep -q 'legacyUserProfileCustomizations.stylesheets' "$dir/user.js" 2>/dev/null; then
+                  :
+                elif [ -f "$dir/user.js" ]; then
+                  printf '%s\n' "$prefline" >> "$dir/user.js"
+                else
+                  printf '%s\n' "$prefline" > "$dir/user.js"
+                fi
+              fi
               man="$dir/chrome/utils/chrome.manifest"
               if [ -f "$man" ] && grep -q '^content userscripts' "$man"; then
                 :

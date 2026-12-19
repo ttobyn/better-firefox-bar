@@ -1,0 +1,104 @@
+/* Monochrome + square userContent.css – pitch black (#000000) with white
+   text (#ffffff), matching the rethemed userChrome.css palette, and no
+   rounded corners anywhere.
+   The token overrides below are scoped to about: only (preferences,
+   addons, newtab kept Firefox's default dark-grey surfaces). Square
+   corners are applied there AND, in the unscoped block at the end of
+   this file, to websites too – remove that block to square only the
+   browser's own pages. Unknown token names are inert. */
+
+@-moz-document url-prefix(about:) {
+  :root {
+    color-scheme: dark !important;
+    scrollbar-color: #ffffff #000000 !important;
+
+    /* In-content page tokens */
+    --in-content-page-background: #000000 !important;
+    --in-content-page-color: #ffffff !important;
+    --in-content-text-color: #ffffff !important;
+    --in-content-subheading-text-color: #ffffff !important;
+    --in-content-secondary-text-color: #ffffff !important;
+    --in-content-box-background: #000000 !important;
+    --in-content-box-info-background: #000000 !important;
+    --in-content-border-color: #ffffff !important;
+    --in-content-border-hover: #ffffff !important;
+    --in-content-button-background: #000000 !important;
+    --in-content-button-background-hover: #000000 !important;
+    --in-content-button-background-active: #000000 !important;
+    --in-content-button-text-color: #ffffff !important;
+    --in-content-primary-button-background: #ffffff !important;
+    --in-content-primary-button-background-hover: #ffffff !important;
+    --in-content-primary-button-background-active: #ffffff !important;
+    --in-content-primary-button-text-color: #000000 !important;
+    --in-content-accent-color: #ffffff !important;
+    --in-content-accent-color-active: #ffffff !important;
+    --in-content-link-color: #ffffff !important;
+    --in-content-link-color-hover: #ffffff !important;
+    --in-content-link-color-active: #ffffff !important;
+    --in-content-table-background: #000000 !important;
+    --in-content-table-border-color: #ffffff !important;
+    --in-content-table-header-background: #000000 !important;
+
+    /* Input fields (search boxes etc.) */
+    --input-text-background-color: #000000 !important;
+    --input-text-color: #ffffff !important;
+    --input-border-color: #ffffff !important;
+
+    /* Generic design tokens used by newer about: pages */
+    --background-color-canvas: #000000 !important;
+    --background-color-box: #000000 !important;
+    --text-color: #ffffff !important;
+    --border-color: #ffffff !important;
+    --color-accent-primary: #ffffff !important;
+    --color-accent-primary-hover: #ffffff !important;
+    --color-accent-primary-active: #ffffff !important;
+    --button-background-color-primary: #ffffff !important;
+    --button-background-color-primary-hover: #ffffff !important;
+    --button-background-color-primary-active: #ffffff !important;
+    --button-text-color-primary: #000000 !important;
+    --button-text-color-primary-hover: #000000 !important;
+    --button-text-color-primary-active: #000000 !important;
+    --link-color: #ffffff !important;
+    --focus-outline-color: #ffffff !important;
+
+    /* Square-corner tokens (about: buttons, cards, fields, dialogs) */
+    --border-radius-xsmall: 0 !important;
+    --border-radius-small: 0 !important;
+    --border-radius-medium: 0 !important;
+    --border-radius-large: 0 !important;
+    --border-radius-circle: 0 !important;
+    --button-border-radius: 0 !important;
+    --input-border-radius: 0 !important;
+    --input-text-border-radius: 0 !important;
+    --input-search-border-radius: 0 !important;
+    --card-border-radius: 0 !important;
+    --dialog-border-radius: 0 !important;
+
+    /* New tab page (background colour sits under any wallpaper image) */
+    --newtab-background-color: #000000 !important;
+    --newtab-text-primary-color: #ffffff !important;
+    --newtab-primary-action-background: #ffffff !important;
+    --newtab-card-background-color: #000000 !important;
+  }
+
+  ::selection {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  /* Square corners on about: pages, whatever token a widget reads */
+  *, *::before, *::after {
+    border-radius: 0 !important;
+  }
+}
+
+/* Square corners on websites too – the CSS equivalent of the corner-
+   squaring extension used in Chrome ("everything square"). This is an
+   unscoped userContent rule, so it applies to every web page: buttons,
+   cards, images and circular avatars all lose their rounding (SVG
+   artwork and clip-path shapes are not affected). Delete this block to
+   keep websites as authored and square only about: pages and the
+   browser chrome (userChrome.css). */
+*, *::before, *::after {
+  border-radius: 0 !important;
+}

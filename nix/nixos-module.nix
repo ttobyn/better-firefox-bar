@@ -49,6 +49,15 @@ in
       example = ".mozilla/firefox";
       description = "Passed through to the Home Manager module.";
     };
+
+    theme = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Also install the optional compact one-line URL bar theme
+        (extras/compact-urlbar) into each profile.
+      '';
+    };
   };
 
   # NOTE: requires the home-manager NixOS module to be imported
@@ -77,6 +86,7 @@ in
           enable = lib.mkDefault true;
           browser = lib.mkDefault cfg.browser;
           profileRoot = lib.mkDefault cfg.profileRoot;
+          theme.enable = lib.mkDefault cfg.theme;
         };
       })
     ];
