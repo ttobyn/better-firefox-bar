@@ -24,6 +24,53 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 Restart the browser.
 
+### Nix / NixOS
+
+On NixOS the browser program dir is in the read-only Nix store, so
+`install.sh` cannot write there. This repo is also a flake providing a
+wrapped browser package (bootstrap baked into `mozilla.cfg`/`config.js`
+at build time) and a Home Manager module for the profile files —
+for Firefox, LibreWolf or Zen:
+
+```nix
+# flake.nix inputs
+gecko-search-shortcuts = {
+  url = "github:ttobyn/gecko-search-shortcuts";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# NixOS config: overlay + Home Manager module
+nixpkgs.overlays = [ gecko-search-shortcuts.overlays.default ];
+
+home-manager.users.you = {
+  imports = [ gecko-search-shortcuts.homeManagerModules.default ];
+
+  # Managed by Home Manager (profile auto-detected):
+  programs.firefox = {
+    enable = true;
+    package = pkgs.firefoxWithSearchShortcuts; # or librewolf-/zenWithSearchShortcuts
+    profiles.default = { id = 0; isDefault = true; };
+  };
+  programs.gecko-search-shortcuts.enable = true; # browser = "firefox" by default
+
+  # …or a plain package from home.packages, naming profiles explicitly:
+  # programs.gecko-search-shortcuts = {
+  #   enable = true;
+  #   browser = "librewolf";               # "firefox" | "librewolf" | "zen"
+  #   profiles = [ "7hnuyyed.default" ];   # under ~/.config/librewolf/librewolf/
+  # };
+};
+```
+
+(`zenWithSearchShortcuts` appears when your nixpkgs has a
+`zen-browser` package; otherwise wrap any Zen package with
+`gecko-search-shortcuts.lib.<system>.mkWrappedBrowser { package = …; }`.)
+
+Without Home Manager, run a wrapped browser directly:
+`nix run github:ttobyn/gecko-search-shortcuts#firefoxWithSearchShortcuts`
+(profile files still need copying into `<profile>/chrome/` — see
+`nix/home-module.nix`).
+
 ## Use
 
 - `!g cats` + Enter — Google search
