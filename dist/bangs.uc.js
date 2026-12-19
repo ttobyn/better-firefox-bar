@@ -207,7 +207,44 @@
     try { Services.prefs.setStringPref("bangs." + key, String(value)); } catch (e) {}
   }
 
-  var index = null;      // Map<trigger, bang> once data has loaded
+  // Seeded with the most common bangs (same Helium/Kagi data as
+  // bangs.json) so they work instantly. The full 13k-entry list is loaded
+  // lazily on the first "!" typed in the urlbar (see ensureFullData)
+  // instead of reading+parsing 1.2MB on every window open.
+  var COMMON_BANGS = [
+    { s: "Google", ts: ["g", "goog", "google"], u: "https://www.google.com/search?q={searchTerms}" },
+    { s: "Wikipedia", ts: ["w", "wi", "wiki", "wikipedia"], u: "https://wikipedia.org/w/index.php?search={searchTerms}" },
+    { s: "YouTube", ts: ["yt", "youtube"], u: "https://www.youtube.com/results?search_query={searchTerms}" },
+    { s: "GitHub", ts: ["gh", "github"], u: "https://github.com/search?q={searchTerms}" },
+    { s: "Reddit", ts: ["r", "reddit"], u: "https://www.reddit.com/search?q={searchTerms}" },
+    { s: "Amazon.com", ts: ["a", "amazon"], u: "https://www.amazon.com/s?k={searchTerms}" },
+    { s: "DuckDuckGo", ts: ["ddg"], u: "https://duckduckgo.com/?q={searchTerms}" },
+    { s: "Bing", ts: ["b", "bing"], u: "https://bing.com/search?q={searchTerms}" },
+    { s: "StackOverflow", ts: ["so", "stackoverflow"], u: "https://stackoverflow.com/search?q={searchTerms}" },
+    { s: "MDN Web Docs", ts: ["mdn"], u: "https://developer.mozilla.org/search?q={searchTerms}" },
+    { s: "npm", ts: ["npm"], u: "https://www.npmjs.com/search?q={searchTerms}" },
+    { s: "PyPI", ts: ["pip", "pypi"], u: "https://pypi.org/search/?q={searchTerms}" },
+    { s: "eBay", ts: ["e", "ebay"], u: "https://www.ebay.com/sch/items/?_nkw={searchTerms}" },
+    { s: "X", ts: ["x", "twitter"], u: "https://x.com/search?q={searchTerms}" },
+    { s: "Instagram", ts: ["ig", "instagram"], u: "https://www.instagram.com/explore/tags/{searchTerms}/" },
+    { s: "Google Maps", ts: ["gm", "gmaps"], u: "https://maps.google.com/maps?q={searchTerms}" },
+    { s: "IMDB", ts: ["imdb"], u: "https://www.imdb.com/find?s=all&q={searchTerms}" },
+    { s: "Spotify", ts: ["spotify"], u: "https://open.spotify.com/search/{searchTerms}" },
+    { s: "GitLab", ts: ["gitlab"], u: "https://gitlab.com/search?utf8=%E2%9C%93&search={searchTerms}" },
+    { s: "ArchLinux Wiki", ts: ["arch"], u: "https://wiki.archlinux.org/index.php?title=Special:Search&search={searchTerms}&go=Go" },
+    { s: "NixOS Wiki", ts: ["nix", "nixos"], u: "https://wiki.nixos.org/w/index.php?search={searchTerms}" },
+    { s: "Wolfram Alpha", ts: ["wa", "wolfram"], u: "https://wolframalpha.com/input?i={searchTerms}" },
+    { s: "Google Translate (en)", ts: ["trans"], u: "https://translate.google.com/?hl=en&tab=TT#auto/en/{searchTerms}" },
+    { s: "ProtonDB", ts: ["protondb"], u: "https://www.protondb.com/search?q={searchTerms}" },
+    { s: "Steam", ts: ["steam"], u: "https://store.steampowered.com/search/?term={searchTerms}" },
+    { s: "ChatGPT", ts: ["cgpt", "chatgpt"], u: "https://chatgpt.com/?prompt={searchTerms}", sc: "ai" },
+    { s: "Claude", ts: ["claude"], u: "https://claude.ai/new?q={searchTerms}", sc: "ai" },
+    { s: "Perplexity AI", ts: ["ppx", "perplexity"], u: "https://perplexity.ai/?q={searchTerms}", sc: "ai" },
+    { s: "DeepL Translator", ts: ["deepl"], u: "https://www.deepl.com/translator#xx/en/{searchTerms}", f: 5 },
+  ];
+  var index = BangCore.buildIndex(COMMON_BANGS); // upgraded to the full list lazily
+  var fullLoaded = false;
+  var fullLoading = null; // Promise while bangs.json is loading
   var chip = null;       // { trigger, bang, el } while chip mode is active
   var inputEl = null;    // #urlbar-input
   var urlbarEl = null;   // #urlbar (moz-urlbar)
@@ -305,7 +342,8 @@
   }
 
   function onKeyDown(event) {
-    if (!index || !inputEl) return;
+    if (!inputEl) return;
+    if (!fullLoaded && inputEl.value.indexOf("!") !== -1) ensureFullData();
 
     if (chip) {
       if (event.key === "Enter") {
@@ -364,6 +402,11 @@
     inputEl.addEventListener("blur", function () {
       if (chip) exitChip(false);
     });
+    // Lazy-load the full list the first time a "!" is typed. By the time
+    // the user finishes the query and hits Tab/Enter, it has loaded.
+    inputEl.addEventListener("input", function () {
+      if (!fullLoaded && inputEl.value.indexOf("!") !== -1) ensureFullData();
+    });
     return true;
   }
 
@@ -381,16 +424,7 @@
     return text;
   }
 
-  async function loadData() {
-    var path = PathUtils.join(PathUtils.profileDir, "chrome", "bangs.json");
-    var text;
-    try {
-      text = await IOUtils.readUTF8(path);
-    } catch (e) {
-      text = readJsonSync(path);
-    }
-    var data = JSON.parse(text);
-    index = BangCore.buildIndex(data);
+  function exposeApi() {
     window.__bangs = {
       parse: function (s) { return BangCore.parse(s, index); },
       expand: function (trigger, q) {
@@ -400,7 +434,42 @@
       prefixMatches: function (p) { return BangCore.prefixMatches(p, index); },
       indexSize: index.size,
     };
+  }
+
+  async function loadData() {
+    // Parsed once per browser session, shared across windows when the
+    // Services object accepts a stash (best effort; falls back to a
+    // per-window parse).
+    try {
+      var shared = Services.__geckoBangsShared;
+      if (shared && shared.index) {
+        index = shared.index;
+        fullLoaded = true;
+        exposeApi();
+        return;
+      }
+    } catch (e) {}
+    var path = PathUtils.join(PathUtils.profileDir, "chrome", "bangs.json");
+    var text;
+    try {
+      text = await IOUtils.readUTF8(path);
+    } catch (e) {
+      text = readJsonSync(path);
+    }
+    var data = JSON.parse(text);
+    index = BangCore.buildIndex(data);
+    fullLoaded = true;
+    try { Services.__geckoBangsShared = { index: index }; } catch (e) {}
+    exposeApi();
     logPref("loaded", "ok triggers=" + index.size);
+  }
+
+  function ensureFullData() {
+    if (fullLoaded || fullLoading) return;
+    fullLoading = loadData().catch(function (e) {
+      fullLoading = null; // allow a later retry
+      logPref("dataerror", String(e));
+    });
   }
 
   function waitForUrlbar(attempts) {
@@ -412,7 +481,7 @@
           "parent=" + (p ? p.tagName + "." + String(p.className).slice(0, 60) : "none")
         );
       } catch (e) {}
-      loadData().catch(function (e) { logPref("dataerror", String(e)); });
+      // Full bangs.json loads lazily on first "!" typed (see attach()).
       logPref("attached", "ok");
     } else if (attempts < 50) {
       setTimeout(function () { waitForUrlbar(attempts + 1); }, 100);

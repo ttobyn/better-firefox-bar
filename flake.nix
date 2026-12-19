@@ -41,6 +41,10 @@
       # selected browser's profile(s).
       homeManagerModules.default = import ./nix/home-module.nix;
 
+      # NixOS system module (one-liner): overlay + wrapped browser
+      # system-wide + the Home Manager module enabled for all HM users.
+      nixosModules.default = import ./nix/nixos-module.nix;
+
       packages = forAllSystems (system:
         let pkgs = pkgsFor system; in
         {

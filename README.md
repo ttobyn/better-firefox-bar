@@ -32,6 +32,10 @@ wrapped browser package (bootstrap baked into `mozilla.cfg`/`config.js`
 at build time) and a Home Manager module for the profile files —
 for Firefox, LibreWolf or Zen:
 
+One-liner on NixOS (with the home-manager NixOS module): overlay, wrapped
+browser and profile files all handled, default profile auto-discovered —
+no profile names to fill in:
+
 ```nix
 # flake.nix inputs
 gecko-search-shortcuts = {
@@ -39,11 +43,20 @@ gecko-search-shortcuts = {
   inputs.nixpkgs.follows = "nixpkgs";
 };
 
-# NixOS config: overlay + Home Manager module
-nixpkgs.overlays = [ gecko-search-shortcuts.overlays.default ];
+# NixOS config
+imports = [ gecko-search-shortcuts.nixosModules.default ];
+programs.gecko-search-shortcuts = {
+  enable = true;
+  browser = "firefox"; # "firefox" (default) | "librewolf" | "zen"; restart browser after switching
+};
+```
 
+Home Manager only (bring your own wrapped browser package):
+
+```nix
 home-manager.users.you = {
   imports = [ gecko-search-shortcuts.homeManagerModules.default ];
+  nixpkgs.overlays = [ gecko-search-shortcuts.overlays.default ]; # if not set at system level
 
   # Managed by Home Manager (profile auto-detected):
   programs.firefox = {
@@ -51,13 +64,14 @@ home-manager.users.you = {
     package = pkgs.firefoxWithSearchShortcuts; # or librewolf-/zenWithSearchShortcuts
     profiles.default = { id = 0; isDefault = true; };
   };
-  programs.gecko-search-shortcuts.enable = true; # browser = "firefox" by default
+  programs.gecko-search-shortcuts.enable = true;
 
-  # …or a plain package from home.packages, naming profiles explicitly:
+  # …or a plain package from home.packages — the default profile is found
+  # from profiles.ini at activation, or name it explicitly:
   # programs.gecko-search-shortcuts = {
   #   enable = true;
-  #   browser = "librewolf";               # "firefox" | "librewolf" | "zen"
-  #   profiles = [ "7hnuyyed.default" ];   # under ~/.config/librewolf/librewolf/
+  #   browser = "librewolf";
+  #   # profiles = [ "7hnuyyed.default" ];
   # };
 };
 ```
