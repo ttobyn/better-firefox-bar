@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gecko-search-shortcuts installer (Linux/macOS).
+# better-firefox-bar installer (Linux/macOS).
 #
 # For each detected Gecko browser (Firefox / LibreWolf / Zen) installs:
 #   program dir: bootstrap (config.js, or appended to mozilla.cfg on
@@ -12,7 +12,7 @@
 #   ./install.sh [--browser firefox|librewolf|zen] [--program-dir DIR]
 #                [--profile-dir DIR] [--dry-run] [--uninstall] [--no-sudo]
 #                [--theme]  also install the optional compact-urlbar theme
-#                           (extras/compact-urlbar/*.css + stylesheets pref)
+#                           (theme/compact-urlbar/*.css + stylesheets pref)
 # Env overrides: BANGS_PROGRAM_DIR, BANGS_PROFILE_DIR
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -36,15 +36,17 @@ for f in dist/bangs.uc.js dist/bangs.json bootstrap.js; do
   [ -f "$ROOT/$f" ] || { echo "missing $f — please download/clone the full repo again (all needed files are included)" >&2; exit 1; }
 done
 if [ "$THEME" = 1 ]; then
-  for f in extras/compact-urlbar/userChrome.css extras/compact-urlbar/userContent.css; do
+  for f in theme/compact-urlbar/userChrome.css theme/compact-urlbar/userContent.css; do
     [ -f "$ROOT/$f" ] || { echo "missing $f — please download/clone the full repo again" >&2; exit 1; }
   done
 fi
 
-MARK_START='// ---- gecko-search-shortcuts bootstrap ----'
-MARK_END='// ---- end gecko-search-shortcuts bootstrap ----'
+MARK_START='// ---- better-firefox-bar bootstrap ----'
+MARK_END='// ---- end better-firefox-bar bootstrap ----'
 LEGACY_START='// ---- bangs-librewolf bootstrap ----'
 LEGACY_END='// ---- end bangs-librewolf bootstrap ----'
+LEGACY2_START='// ---- gecko-search-shortcuts bootstrap ----'
+LEGACY2_END='// ---- end gecko-search-shortcuts bootstrap ----'
 SANDBOX_LINE='pref("general.config.sandbox_enabled", false);'
 STAMP=$(date +%Y%m%d%H%M%S)
 SUDO_PREFIX=""
@@ -111,8 +113,8 @@ filter_file() { # file awk-program... (reads file, writes filtered back, sudo-aw
   else sudo awk "$@" "$f" > "$tmp" && sudo sh -c "cat '$tmp' > '$f'"; fi
   rm -f "$tmp"
 }
-has_bootstrap_block() { [ -f "$1" ] && { grep -qF "$MARK_START" "$1" || grep -qF "$LEGACY_START" "$1"; }; }
-strip_marked_block() { filter_file "$1" -v s="$MARK_START" -v e="$MARK_END" -v ls="$LEGACY_START" -v le="$LEGACY_END" '$0==s||$0==ls{skip=1} !skip{print} $0==e||$0==le{skip=0}'; }
+has_bootstrap_block() { [ -f "$1" ] && { grep -qF "$MARK_START" "$1" || grep -qF "$LEGACY_START" "$1" || grep -qF "$LEGACY2_START" "$1"; }; }
+strip_marked_block() { filter_file "$1" -v s="$MARK_START" -v e="$MARK_END" -v ls="$LEGACY_START" -v le="$LEGACY_END" -v l2s="$LEGACY2_START" -v l2e="$LEGACY2_END" '$0==s||$0==ls||$0==l2s{skip=1} !skip{print} $0==e||$0==le||$0==l2e{skip=0}'; }
 
 install_program() { # dir
   local dir="$1"
@@ -150,8 +152,8 @@ install_profile() { # dir
   else run_sh "printf 'content userscripts ../JS/\n' > '$man'"; fi
   if [ "$THEME" = 1 ]; then
     echo "== theme: $dir"
-    backup "$dir/chrome/userChrome.css"; run cp "$ROOT/extras/compact-urlbar/userChrome.css" "$dir/chrome/userChrome.css"
-    backup "$dir/chrome/userContent.css"; run cp "$ROOT/extras/compact-urlbar/userContent.css" "$dir/chrome/userContent.css"
+    backup "$dir/chrome/userChrome.css"; run cp "$ROOT/theme/compact-urlbar/userChrome.css" "$dir/chrome/userChrome.css"
+    backup "$dir/chrome/userContent.css"; run cp "$ROOT/theme/compact-urlbar/userContent.css" "$dir/chrome/userContent.css"
     local uj="$dir/user.js" prefline='user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
     if [ -f "$uj" ] && grep -q 'legacyUserProfileCustomizations.stylesheets' "$uj"; then echo "  user.js already enables stylesheets";
     elif [ -f "$uj" ]; then backup "$uj"; run_sh "printf '%s\n' '$prefline' >> '$uj'";

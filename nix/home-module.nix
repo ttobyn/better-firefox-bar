@@ -1,21 +1,21 @@
-# Home Manager module: installs the profile half of gecko-search-shortcuts
+# Home Manager module: installs the profile half of better-firefox-bar
 # (chrome/JS/bangs.uc.js, chrome/bangs.json, chrome/utils/chrome.manifest)
 # into the chosen browser's profile(s). Pair it with a wrapped browser
 # package (see overlay.nix / flake `lib.mkWrappedBrowser`) so the bootstrap
 # is also baked into the program directory:
 #
-#   imports = [ gecko-search-shortcuts.homeManagerModules.default ];
+#   imports = [ better-firefox-bar.homeManagerModules.default ];
 #
 #   # via Home Manager's own browser module (profile auto-detected):
 #   programs.firefox = {
 #     enable = true;
-#     package = pkgs.firefoxWithSearchShortcuts;
+#     package = pkgs.firefoxWithBetterFirefoxBar;
 #     profiles.default = { id = 0; isDefault = true; };
 #   };
-#   programs.gecko-search-shortcuts.enable = true;   # browser defaults to "firefox"
+#   programs.better-firefox-bar.enable = true;   # browser defaults to "firefox"
 #
 #   # or with a plain/movie package, naming the profile dir(s) explicitly:
-#   programs.gecko-search-shortcuts = {
+#   programs.better-firefox-bar = {
 #     enable = true;
 #     browser = "firefox";
 #     profiles = [ "7hnuyyed.default" ];   # under ~/.config/mozilla/firefox/
@@ -23,7 +23,7 @@
 { config, lib, ... }:
 
 let
-  cfg = config.programs.gecko-search-shortcuts;
+  cfg = config.programs.better-firefox-bar;
 
   # Default profile roots (relative to $HOME) per browser, on Linux.
   # Override with `profileRoot` if yours differ (e.g. ~/.mozilla/firefox).
@@ -60,9 +60,9 @@ let
   hmManaged = hmBrowser != null && hmBrowser.enable;
 in
 {
-  options.programs.gecko-search-shortcuts = {
+  options.programs.better-firefox-bar = {
     enable = lib.mkEnableOption ''
-      Gecko Search Shortcuts (!bang address-bar shortcuts) profile files
+      Better Firefox Bar (!bang address-bar shortcuts) profile files
     '';
 
     browser = lib.mkOption {
@@ -107,7 +107,7 @@ in
 
     theme.enable = lib.mkEnableOption ''
       the optional compact one-line URL bar theme
-      (extras/compact-urlbar: userChrome.css + userContent.css, monochrome
+      (theme/compact-urlbar: userChrome.css + userContent.css, monochrome
       and square, URL bar hugs its text). The required
       toolkit.legacyUserProfileCustomizations.stylesheets pref is set
       for you unless the browser is HM-managed (programs.firefox /
@@ -128,9 +128,9 @@ in
       }) profiles
       ++ lib.optional cfg.theme.enable (lib.mkMerge (map (profile: {
         "${root}/${profile}/chrome/userChrome.css".source =
-          ../extras/compact-urlbar/userChrome.css;
+          ../theme/compact-urlbar/userChrome.css;
         "${root}/${profile}/chrome/userContent.css".source =
-          ../extras/compact-urlbar/userContent.css;
+          ../theme/compact-urlbar/userContent.css;
       }) profiles))
       # Stylesheets pref for non-HM-managed browsers (explicit profiles):
       # a one-line user.js. Existing user.js files are backed up by
@@ -145,14 +145,14 @@ in
     # Fallback path: no profiles known at eval time (plain browser package,
     # no programs.firefox/librewolf). Discover the default profile from
     # profiles.ini during activation and copy the files in, like install.sh.
-    home.activation.geckoSearchShortcuts = lib.mkIf (profiles == [ ]) (
+    home.activation.betterFirefoxBar = lib.mkIf (profiles == [ ]) (
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         if [ -n "$DRY_RUN_CMD" ]; then
-          echo "gecko-search-shortcuts: dry run, skipping profile install"
+          echo "better-firefox-bar: dry run, skipping profile install"
         else
           ini="$HOME/${root}/profiles.ini"
           if [ ! -f "$ini" ]; then
-            echo "gecko-search-shortcuts: no $ini (browser not launched yet?); skipping" >&2
+            echo "better-firefox-bar: no $ini (browser not launched yet?); skipping" >&2
           else
             profile=""; profileRel="1"; first=""; firstRel="1"; def=""; defRel=""
             curPath=""; curRel="1"; curDef="0"
@@ -175,7 +175,7 @@ in
             profile="$first"; profileRel="$firstRel"
             if [ -n "$def" ]; then profile="$def"; profileRel="$defRel"; fi
             if [ -z "$profile" ]; then
-              echo "gecko-search-shortcuts: no profile found in $ini; skipping" >&2
+              echo "better-firefox-bar: no profile found in $ini; skipping" >&2
             else
               case "$profileRel" in
                 0) dir="$profile" ;;
@@ -185,8 +185,8 @@ in
               cp -f ${../dist/bangs.uc.js} "$dir/chrome/JS/bangs.uc.js"
               cp -f ${../dist/bangs.json} "$dir/chrome/bangs.json"
               if [ "${if cfg.theme.enable then "1" else "0"}" = "1" ]; then
-                cp -f ${../extras/compact-urlbar/userChrome.css} "$dir/chrome/userChrome.css"
-                cp -f ${../extras/compact-urlbar/userContent.css} "$dir/chrome/userContent.css"
+                cp -f ${../theme/compact-urlbar/userChrome.css} "$dir/chrome/userChrome.css"
+                cp -f ${../theme/compact-urlbar/userContent.css} "$dir/chrome/userContent.css"
                 prefline='user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
                 if grep -q 'legacyUserProfileCustomizations.stylesheets' "$dir/user.js" 2>/dev/null; then
                   :
@@ -204,7 +204,7 @@ in
               else
                 printf 'content userscripts ../JS/\n' > "$man"
               fi
-              echo "gecko-search-shortcuts: installed into $dir"
+              echo "better-firefox-bar: installed into $dir"
             fi
           fi
         fi

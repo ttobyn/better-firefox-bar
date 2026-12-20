@@ -1,5 +1,5 @@
 {
-  description = "Gecko Search Shortcuts: !bang address-bar shortcuts for Firefox, LibreWolf and Zen — with Nix/NixOS support";
+  description = "Better Firefox Bar: !bang address-bar shortcuts for Firefox, LibreWolf and Zen — with Nix/NixOS support";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -20,9 +20,9 @@
       };
     in
     {
-      # nixpkgs overlay adding firefoxWithSearchShortcuts,
-      # librewolfWithSearchShortcuts and (where available)
-      # zenWithSearchShortcuts: stock browsers with bootstrap.js baked
+      # nixpkgs overlay adding firefoxWithBetterFirefoxBar,
+      # librewolfWithBetterFirefoxBar and (where available)
+      # zenWithBetterFirefoxBar: stock browsers with bootstrap.js baked
       # into the program dir (mozilla.cfg / config.js + sandbox-off pref).
       overlays.default = import ./nix/overlay.nix;
 
@@ -49,10 +49,12 @@
         let pkgs = pkgsFor system; in
         {
           inherit (pkgs)
+            firefoxWithBetterFirefoxBar
+            librewolfWithBetterFirefoxBar
             firefoxWithSearchShortcuts
             librewolfWithSearchShortcuts;
-        } // nixpkgs.lib.optionalAttrs (pkgs ? zenWithSearchShortcuts) {
-          inherit (pkgs) zenWithSearchShortcuts;
+        } // nixpkgs.lib.optionalAttrs (pkgs ? zenWithBetterFirefoxBar) {
+          inherit (pkgs) zenWithBetterFirefoxBar zenWithSearchShortcuts;
         });
     };
 }

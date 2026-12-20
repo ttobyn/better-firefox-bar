@@ -1,4 +1,4 @@
-# Compact URL bar theme (optional extra)
+# Compact URL bar theme (Better Firefox Bar)
 
 An opinionated, monochrome, square-cornered Firefox/LibreWolf/Zen theme:
 one-line tab + URL bar, compact sizing, the URL bar hugs its text when
@@ -22,10 +22,10 @@ Or on NixOS / Home Manager:
 
 ```nix
 # system module
-programs.gecko-search-shortcuts = { enable = true; theme = true; };
+programs.better-firefox-bar = { enable = true; theme = true; };
 
 # or Home Manager module directly
-programs.gecko-search-shortcuts = { enable = true; theme.enable = true; };
+programs.better-firefox-bar = { enable = true; theme.enable = true; };
 ```
 
 Requires `toolkit.legacyUserProfileCustomizations.stylesheets = true`

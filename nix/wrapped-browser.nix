@@ -1,5 +1,5 @@
 # Wrap a Gecko browser package (Firefox / LibreWolf / Zen, from nixpkgs) so
-# the gecko-search-shortcuts bootstrap is installed into the browser's
+# the better-firefox-bar bootstrap is installed into the browser's
 # program directory at build time. This is the NixOS equivalent of what
 # install.sh does imperatively: the program dir lives in the read-only Nix
 # store, so the bootstrap has to be baked into a rebuilt package instead.
@@ -18,7 +18,7 @@
 
 package.overrideAttrs (old: {
   buildCommand = (old.buildCommand or "") + ''
-    bootstrap=${pkgs.writeText "gecko-search-shortcuts-bootstrap.js" (builtins.readFile ../bootstrap.js)}
+    bootstrap=${pkgs.writeText "better-firefox-bar-bootstrap.js" (builtins.readFile ../bootstrap.js)}
 
     progDir=""
     for d in $out/lib/firefox $out/lib/librewolf $out/lib/zen $out/lib/zen-browser; do
@@ -32,7 +32,7 @@ package.overrideAttrs (old: {
       done
     fi
     if [ -z "$progDir" ]; then
-      echo "gecko-search-shortcuts: could not find browser program dir under $out/lib" >&2
+      echo "better-firefox-bar: could not find browser program dir under $out/lib" >&2
       exit 1
     fi
 

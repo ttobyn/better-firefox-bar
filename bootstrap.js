@@ -1,4 +1,4 @@
-// ---- gecko-search-shortcuts bootstrap ----
+// ---- better-firefox-bar bootstrap ----
 // Installed by install.sh as <program-dir>/config.js (Firefox/Zen) or
 // appended to <program-dir>/mozilla.cfg (browsers that ship one). Keep the marker
 // comments intact: the installer uses them for idempotent merge/uninstall.
@@ -50,4 +50,4 @@ try {
   Cc["@mozilla.org/observer-service;1"].getService(Ci.nsIObserverService)
     .addObserver(bangsBootstrapObserver, "domwindowopened", false);
 } catch (e) {}
-// ---- end gecko-search-shortcuts bootstrap ----
+// ---- end better-firefox-bar bootstrap ----

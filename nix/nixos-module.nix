@@ -3,8 +3,8 @@
 # (profile files) for every Home Manager user. Pair with the
 # home-manager NixOS module:
 #
-#   imports = [ gecko-search-shortcuts.nixosModules.default ];
-#   programs.gecko-search-shortcuts = {
+#   imports = [ better-firefox-bar.nixosModules.default ];
+#   programs.better-firefox-bar = {
 #     enable = true;
 #     browser = "firefox"; # firefox (default) | librewolf | zen
 #   };
@@ -14,18 +14,18 @@
 { config, lib, pkgs, ... }:
 
 let
-  cfg = config.programs.gecko-search-shortcuts;
+  cfg = config.programs.better-firefox-bar;
 
   wrappedBrowser = {
-    firefox = pkgs.firefoxWithSearchShortcuts;
-    librewolf = pkgs.librewolfWithSearchShortcuts;
-    zen = pkgs.zenWithSearchShortcuts;
+    firefox = pkgs.firefoxWithBetterFirefoxBar;
+    librewolf = pkgs.librewolfWithBetterFirefoxBar;
+    zen = pkgs.zenWithBetterFirefoxBar;
   }.${cfg.browser};
 in
 {
-  options.programs.gecko-search-shortcuts = {
+  options.programs.better-firefox-bar = {
     enable = lib.mkEnableOption ''
-      Gecko Search Shortcuts (!bang address-bar shortcuts) with the
+      Better Firefox Bar (!bang address-bar shortcuts) with the
       wrapped browser installed system-wide
     '';
 
@@ -39,7 +39,7 @@ in
       description = ''
         Which wrapped browser to install system-wide. "zen" needs a
         nixpkgs with a zen-browser package (overlay provides
-        zenWithSearchShortcuts only then).
+        zenWithBetterFirefoxBar only then).
       '';
     };
 
@@ -55,7 +55,7 @@ in
       default = false;
       description = ''
         Also install the optional compact one-line URL bar theme
-        (extras/compact-urlbar) into each profile.
+        (theme/compact-urlbar) into each profile.
       '';
     };
   };
@@ -65,9 +65,9 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = cfg.browser != "zen" || (pkgs ? zenWithSearchShortcuts);
+        assertion = cfg.browser != "zen" || (pkgs ? zenWithBetterFirefoxBar);
         message = ''
-          programs.gecko-search-shortcuts.browser = "zen" needs a zen-browser
+          programs.better-firefox-bar.browser = "zen" needs a zen-browser
           package in nixpkgs; wrap your Zen package with
           lib.mkWrappedBrowser instead.
         '';
@@ -82,7 +82,7 @@ in
       ({ ... }: {
         imports = [ (import ./home-module.nix) ];
 
-        config.programs.gecko-search-shortcuts = {
+        config.programs.better-firefox-bar = {
           enable = lib.mkDefault true;
           browser = lib.mkDefault cfg.browser;
           profileRoot = lib.mkDefault cfg.profileRoot;

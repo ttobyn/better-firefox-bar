@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  gecko-search-shortcuts installer (Windows).
+  better-firefox-bar installer (Windows).
   Mirrors install.sh: installs the program-dir bootstrap + sandbox pref and
   the profile files (chrome/JS/bangs.uc.js, chrome/bangs.json,
   chrome/utils/chrome.manifest) for Firefox / LibreWolf / Zen.
@@ -15,14 +15,17 @@ param(
   [string]$ProgramDir = '',
   [string]$ProfileDir = '',
   [switch]$Uninstall,
-  [switch]$DryRun
+  [switch]$DryRun,
+  [switch]$Theme
 )
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
-$MarkStart = '// ---- gecko-search-shortcuts bootstrap ----'
-$MarkEnd = '// ---- end gecko-search-shortcuts bootstrap ----'
+$MarkStart = '// ---- better-firefox-bar bootstrap ----'
+$MarkEnd = '// ---- end better-firefox-bar bootstrap ----'
 $LegacyStart = '// ---- bangs-librewolf bootstrap ----'
 $LegacyEnd = '// ---- end bangs-librewolf bootstrap ----'
+$Legacy2Start = '// ---- gecko-search-shortcuts bootstrap ----'
+$Legacy2End = '// ---- end gecko-search-shortcuts bootstrap ----'
 $SandboxLine = 'pref("general.config.sandbox_enabled", false);'
 $Stamp = Get-Date -Format 'yyyyMMddHHmmss'
 $script:InstalledAny = $false
@@ -132,18 +135,30 @@ function Install-Profile($dir) {
   if ((Test-Path $man) -and (Select-String -Path $man -Pattern '^content userscripts' -Quiet)) { Say '  chrome.manifest already registers userscripts' }
   elseif (Test-Path $man) { Backup $man; Run { Add-Content -Path $man -Value 'content userscripts ../JS/' -Encoding ascii } 'append manifest line' }
   else { Run { Set-Content -Path $man -Value 'content userscripts ../JS/' -Encoding ascii } 'write chrome.manifest' }
+  if ($Theme) {
+    Say "== theme: $dir"
+    foreach ($css in @('userChrome.css','userContent.css')) {
+      $dst = Join-Path $dir "chrome\$css"; Backup $dst
+      Run { Copy-Item (Join-Path $Root "theme\compact-urlbar\$css") $dst -Force } "cp $css"
+    }
+    $uj = Join-Path $dir 'user.js'; $pref = 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
+    if ((Test-Path $uj) -and (Select-String -Path $uj -Pattern 'legacyUserProfileCustomizations.stylesheets' -Quiet)) { Say '  user.js already enables stylesheets' }
+    elseif (Test-Path $uj) { Backup $uj; Run { Add-Content -Path $uj -Value $pref -Encoding ascii } 'append stylesheets pref to user.js' }
+    else { Run { Set-Content -Path $uj -Value $pref -Encoding ascii } 'write user.js stylesheets pref' }
+  }
 }
 
 function Has-Block($f) {
   if (-not (Test-Path $f)) { return $false }
   $text = Get-Content $f -Raw
   if (-not $text) { return $false }
-  return $text.Contains($MarkStart) -or $text.Contains($LegacyStart)
+  return $text.Contains($MarkStart) -or $text.Contains($LegacyStart) -or $text.Contains($Legacy2Start)
 }
 function Strip-Block($f) {
   $text = Get-Content $f -Raw
   $text = $text -replace "(?s)$( [regex]::Escape($MarkStart) ).*?$( [regex]::Escape($MarkEnd) )\r?\n?", ''
   $text = $text -replace "(?s)$( [regex]::Escape($LegacyStart) ).*?$( [regex]::Escape($LegacyEnd) )\r?\n?", ''
+  $text = $text -replace "(?s)$( [regex]::Escape($Legacy2Start) ).*?$( [regex]::Escape($Legacy2End) )\r?\n?", ''
   Run { Set-Content -Path $f -Value $text -Encoding ascii -NoNewline } "strip bootstrap block from $f"
 }
 function Uninstall-Program($dir) {
@@ -160,7 +175,9 @@ function Uninstall-Program($dir) {
 }
 function Uninstall-Profile($dir) {
   Say "== uninstall profile: $dir"
-  foreach ($rel in @('chrome\JS\bangs.uc.js','chrome\bangs.json')) {
+  $rels = @('chrome\JS\bangs.uc.js','chrome\bangs.json')
+  if ($Theme) { $rels += @('chrome\userChrome.css','chrome\userContent.css') }
+  foreach ($rel in $rels) {
     $f = Join-Path $dir $rel
     if (Test-Path $f) {
       $bak = Get-ChildItem "$f.bak-*" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -182,6 +199,7 @@ function Do-Browser($name) {
   Say "== ${name}: done"
 }
 
+if ($Theme) { foreach ($f in @('theme\compact-urlbar\userChrome.css','theme\compact-urlbar\userContent.css')) { if (-not (Test-Path (Join-Path $Root $f))) { throw "missing $f - clone the repo" } } }
 foreach ($f in @('dist\bangs.uc.js','dist\bangs.json','bootstrap.js')) {
   if (-not (Test-Path (Join-Path $Root $f))) { throw "missing $f — clone the repo (dist/ is committed)" }
 }
