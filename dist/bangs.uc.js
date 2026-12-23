@@ -1,4 +1,4 @@
-// bangs.uc.js — address-bar search shortcuts for Firefox-family browsers.
+// bangs.uc.js v1.0.1 — address-bar search shortcuts for Firefox-family browsers.
 // This is the shipped file: bang parsing/expansion logic first, then the
 // urlbar glue. It is loaded into every browser window by the bootstrap
 // (see bootstrap.js).
@@ -66,7 +66,10 @@
 
   // Parse urlbar text. Returns null when there is no usable bang, else:
   // { trigger, bang, query, position: "leading"|"trailing"|"middle",
-  //   chipEligible: bool }
+  //   chipEligible: bool, bangStart, bangEnd }
+  // bangStart/bangEnd span the "!trigger" token, relative to the text with
+  // leading whitespace stripped (the caret math in the urlbar glue adds
+  // the stripped amount back).
   function parse(input, index) {
     if (typeof input !== "string" || !index) return null;
     var text = input.replace(/^\s+/, "");
@@ -85,6 +88,8 @@
         query: leadQuery,
         position: "leading",
         chipEligible: leadQuery === "" ,
+        bangStart: 0,
+        bangEnd: 1 + leadMatch[1].length,
       };
     }
 
@@ -103,6 +108,8 @@
         query: text.slice(0, bangStart).trim(),
         position: "trailing",
         chipEligible: false,
+        bangStart: bangStart,
+        bangEnd: bangEnd,
       };
     }
     // Middle: drop the bang token and exactly one following whitespace,
@@ -115,6 +122,8 @@
       query: joined.trim(),
       position: "middle",
       chipEligible: false,
+      bangStart: bangStart,
+      bangEnd: bangEnd,
     };
   }
 
@@ -195,13 +204,19 @@
 //                       everything typed next is the query for Google.
 //   !g query <Enter> -> navigate straight to Google search (no chip needed)
 //   query !w <Enter> -> trailing bang, same idea
-//   Esc / empty-Backspace in chip mode -> exit chip, restore "!g" text
+//   !r query <Tab>   -> chip "Reddit" with the existing query kept, so a
+//                       bang prepended after the query was typed (or a
+//                       trailing bang) still shows the destination chip
+//   cats !w <Tab>    -> chip "Wikipedia" with "cats" kept
+//   Esc / empty-Backspace in chip mode -> exit chip, restore "!trigger"
+//                       (plus the current chip query, if any)
 //   Enter modifiers:  plain = current tab, Ctrl/Meta/Shift = new tab,
 //                     Alt = background tab
 (function () {
   "use strict";
   if (window.__bangsUserScript) return;
   window.__bangsUserScript = true;
+  var VERSION = "1.0.1";
 
   function logPref(key, value) {
     try { Services.prefs.setStringPref("bangs." + key, String(value)); } catch (e) {}
@@ -299,7 +314,7 @@
     return "current";
   }
 
-  function enterChip(trigger, bang) {
+  function enterChip(trigger, bang, initialQuery, caretInQuery) {
     if (chip || !inputEl) return;
     ensureStyle();
     var el = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
@@ -326,8 +341,15 @@
     if (!parent) return;
     parent.insertBefore(el, inputEl);
     chip = { trigger: trigger, bang: bang, el: el };
-    setUrlbarValue("");
+    // Keep any query that was already in the bar (e.g. "!r cats" + Tab):
+    // only the bang token is consumed by the chip.
+    var q = initialQuery == null ? "" : String(initialQuery);
+    setUrlbarValue(q);
     try { inputEl.focus(); } catch (e) {}
+    try {
+      var pos = caretInQuery == null ? q.length : Math.max(0, Math.min(q.length, caretInQuery));
+      if (typeof inputEl.setSelectionRange === "function") inputEl.setSelectionRange(pos, pos);
+    } catch (e) {}
   }
 
   function exitChip(restore) {
@@ -336,9 +358,81 @@
     if (chip.el && chip.el.parentNode) chip.el.parentNode.removeChild(chip.el);
     chip = null;
     // restore=true (Esc / empty-Backspace): put "!trigger" back in the bar
-    // so it can be edited. restore=false (blur): leave the value alone —
-    // Firefox reverts the urlbar to the page URL on blur by itself.
-    if (restore) setUrlbarValue("!" + trigger);
+    // so it can be edited, keeping the current chip query after it (so Esc
+    // after chipping "!r cats" restores "!r cats", and the empty-Backspace
+    // case, where the query is "", restores just "!trigger").
+    // restore=false (blur): leave the value alone — Firefox reverts the
+    // urlbar to the page URL on blur by itself.
+    if (restore) {
+      var current = "";
+      try { current = inputEl && inputEl.value ? inputEl.value : ""; } catch (e) {}
+      setUrlbarValue("!" + trigger + (current ? " " + current : ""));
+    }
+  }
+
+  // Decide whether Tab/Space should confirm a bang into chip mode.
+  // Tab confirms any parseable bang (leading/trailing/middle) and keeps
+  // its query — this is the "!r cats" + Tab case, where chipEligible is
+  // false because a query already follows the bang. Space only confirms
+  // a leading bang while the caret is in the bang/separator: a space
+  // typed inside the query must stay a space. Also handles the
+  // no-separator prepend "!r|cats" (caret right after "!r"), where parse
+  // sees the unknown trigger "rcats" but the text before the caret is
+  // exactly a known bang and the rest is the query.
+  function chipCandidate(value, caret, isTab) {
+    var parsed = BangCore.parse(value, index);
+    if (parsed) {
+      if (isTab) return parsed;
+      if (parsed.position !== "leading") return null;
+      if (!parsed.query) return parsed;
+      if (typeof caret !== "number") return null;
+      var mLead = /^\s*!\S+\s*/.exec(value);
+      var queryStart = mLead ? mLead[0].length : 0;
+      return caret <= queryStart ? parsed : null;
+    }
+    if (typeof caret !== "number" || caret <= 0) return null;
+    var before = value.slice(0, caret);
+    var after = value.slice(caret);
+    var m = /^\s*!(\S+)$/.exec(before);
+    if (!m || !after.trim()) return null;
+    var bang = BangCore.lookup(index, m[1]);
+    if (!bang) return null;
+    var leadWs = (value.match(/^\s*/) || [""])[0].length;
+    return {
+      trigger: m[1].toLowerCase(),
+      bang: bang,
+      query: after.trim(),
+      position: "leading",
+      chipEligible: false,
+      bangStart: 0,
+      bangEnd: caret - leadWs,
+    };
+  }
+
+  // Map the caret from the pre-chip text onto the preserved query
+  // (best effort; clamped to the query). parse spans are relative to
+  // the leading-whitespace-stripped text, so add the stripped amount back.
+  function caretInChipQuery(value, caret, parsed) {
+    var query = parsed.query || "";
+    if (typeof caret !== "number") return query.length;
+    var leadWs = (value.match(/^\s*/) || [""])[0].length;
+    var bangStart = leadWs + (parsed.bangStart || 0);
+    var bangEnd = leadWs + (parsed.bangEnd || 0);
+    var clamp = function (n) { return Math.max(0, Math.min(query.length, n)); };
+    if (parsed.position === "leading") {
+      var queryStart = bangEnd;
+      while (queryStart < value.length && /\s/.test(value.charAt(queryStart))) queryStart++;
+      if (caret <= queryStart) return 0;
+      return clamp(caret - queryStart);
+    }
+    if (parsed.position === "trailing") {
+      return caret <= bangStart ? clamp(caret - leadWs) : query.length;
+    }
+    // middle: query is before-bang text + after-bang text (one space dropped)
+    var prefixLen = value.slice(leadWs, bangStart).replace(/\s+$/, "").length;
+    if (caret <= bangStart) return clamp(caret - leadWs);
+    if (caret <= bangEnd) return clamp(prefixLen);
+    return clamp(prefixLen + Math.max(0, caret - (bangEnd + 1)));
   }
 
   function onKeyDown(event) {
@@ -370,11 +464,13 @@
 
     var value = inputEl.value;
     if (event.key === "Tab" || event.key === " ") {
-      var parsedForChip = BangCore.parse(value, index);
-      if (parsedForChip && parsedForChip.chipEligible) {
+      var caret = null;
+      try { caret = typeof inputEl.selectionStart === "number" ? inputEl.selectionStart : null; } catch (e) {}
+      var candidate = chipCandidate(value, caret, event.key === "Tab");
+      if (candidate) {
         event.preventDefault();
         event.stopPropagation();
-        enterChip(parsedForChip.trigger, parsedForChip.bang);
+        enterChip(candidate.trigger, candidate.bang, candidate.query, caretInChipQuery(value, caret, candidate));
       }
       return;
     }
@@ -426,6 +522,7 @@
 
   function exposeApi() {
     window.__bangs = {
+      version: VERSION,
       parse: function (s) { return BangCore.parse(s, index); },
       expand: function (trigger, q) {
         var bang = BangCore.lookup(index, trigger);
@@ -483,6 +580,7 @@
       } catch (e) {}
       // Full bangs.json loads lazily on first "!" typed (see attach()).
       logPref("attached", "ok");
+      logPref("version", VERSION);
     } else if (attempts < 50) {
       setTimeout(function () { waitForUrlbar(attempts + 1); }, 100);
     } else {

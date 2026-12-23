@@ -37,8 +37,9 @@ Home Manager: import `better-firefox-bar.homeManagerModules.default`, enable `pr
 - `!g cats` + Enter — search
 - `!g` + Tab — chip, type query, Enter (Esc cancels)
 - `cats !w` + Enter — trailing bang works too
+- type query first, then prepend `!r ` at the start + Tab — chip shows Reddit with the query kept (same for `cats !w` + Tab)
 
-`!g` Google · `!w` Wikipedia · `!yt` YouTube · `!gh` GitHub · `!r` Reddit · `!a` Amazon. Verify: `!g`+Tab shows a chip, or `about:config` → `bangs.loaded`.
+`!g` Google · `!w` Wikipedia · `!yt` YouTube · `!gh` GitHub · `!r` Reddit · `!a` Amazon. Verify: `!g`+Tab shows a chip, or `about:config` → `bangs.loaded` / `bangs.version` (1.0.1).
 
 ## Theme
 
