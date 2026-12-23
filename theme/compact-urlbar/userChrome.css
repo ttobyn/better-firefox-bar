@@ -210,21 +210,36 @@
   align-items: center !important;
   justify-content: center !important;
 }
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab .tab-close-button:not([pinned])::before {
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:hover .tab-close-button:not([pinned]) {
+  list-style-image: url(resource://content-accessible/close-12.svg) !important;
+}
+/* The number lives on .tab-content::after, NOT on the close button:
+   the button is an <image> (replaced element), and replaced elements
+   don't render ::before/::after — a ::before counter there silently
+   shows nothing. .tab-content is position:relative (stock) with the
+   close button as its last flex item, so an absolutely positioned
+   ::after sharing the button's inline-end inset (its stock margin is
+   -1/2 of --tab-padding-inline, hence +1/2 here) and size lands on
+   the button box. Colour inherits from .tab-content (#bbb inactive,
+   white when selected, as set above); pointer-events:none keeps
+   clicks landing on the button. */
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned]) .tab-content::after {
   content: counter(bfb-tabnum);
-  color: #bbbbbb !important;
+  position: absolute;
+  inset-inline-end: calc(var(--tab-padding-inline) / 2);
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--tab-content-button-size);
+  height: var(--tab-content-button-size);
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   font-size: 10px !important;
   font-weight: 600 !important;
   line-height: 1 !important;
   pointer-events: none !important;
 }
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[selected] .tab-close-button:not([pinned])::before {
-  color: #ffffff !important;
-}
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:hover .tab-close-button:not([pinned]) {
-  list-style-image: url(resource://content-accessible/close-12.svg) !important;
-}
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:hover .tab-close-button:not([pinned])::before {
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:hover .tab-content:not([pinned])::after {
   display: none !important;
 }
 
