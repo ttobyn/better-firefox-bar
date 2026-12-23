@@ -191,6 +191,43 @@
 .tabbrowser-tab .tab-content { color: #bbbbbb !important; }
 .tabbrowser-tab[selected] .tab-content { color: #ffffff !important; }
 
+/* Tab numbers in the close-button spot: the × is never clicked here
+   (Ctrl+W / middle-click instead), so its spot shows the tab's plain
+   position number (Ctrl+1..8 select tabs 1-8, Ctrl+9 the last tab;
+   past 9 the number is position only). The counter runs over every
+   .tabbrowser-tab in strip order, pinned tabs included — they keep
+   their stock display:none close button (excluded below) but still
+   consume their numbers, matching keybind order. The flex display
+   also overrides closebuttons="activetab" hiding, so every tab
+   shows its number. Hovering a tab brings the real × back (the
+   button still closes). Horizontal tabs only; vertical untouched. */
+#tabbrowser-tabs[orient="horizontal"] { counter-reset: bfb-tabnum; }
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab { counter-increment: bfb-tabnum; }
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab .tab-close-button:not([pinned]) {
+  list-style-image: none !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab .tab-close-button:not([pinned])::before {
+  content: counter(bfb-tabnum);
+  color: #bbbbbb !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  pointer-events: none !important;
+}
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[selected] .tab-close-button:not([pinned])::before {
+  color: #ffffff !important;
+}
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:hover .tab-close-button:not([pinned]) {
+  list-style-image: url(resource://content-accessible/close-12.svg) !important;
+}
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:hover .tab-close-button:not([pinned])::before {
+  display: none !important;
+}
+
 /* URL bar: black field, white 13px text (matches tab label size) */
 #urlbar-input { font-size: 13px !important; }
 #urlbar .urlbar-background { background: #000000 !important; }

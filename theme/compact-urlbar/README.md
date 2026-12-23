@@ -36,6 +36,10 @@ Files: `userChrome.css` (browser chrome: layout, tabs, URL bar, hides),
 
 ## Notes
 
+- Tab close buttons show the tab's position number instead of `×`
+  (Ctrl+1..8 select tabs 1-8, Ctrl+9 the last tab; past 9 it's plain
+  position). Hovering a tab brings the `×` back and the button still
+  closes; pinned tabs keep their hidden close button but still count.
 - The URL-hug CSS reads an optional `--bb-domain-width` variable that a
   `domainbar.uc.js` companion script would set on `#nav-bar` (hostname-
   only display). That companion doesn't exist yet, so the variable is

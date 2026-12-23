@@ -1,4 +1,4 @@
-// bangs.uc.js v1.0.1 — address-bar search shortcuts for Firefox-family browsers.
+// bangs.uc.js v1.1.0 — address-bar search shortcuts for Firefox-family browsers.
 // This is the shipped file: bang parsing/expansion logic first, then the
 // urlbar glue. It is loaded into every browser window by the bootstrap
 // (see bootstrap.js).
@@ -216,7 +216,7 @@
   "use strict";
   if (window.__bangsUserScript) return;
   window.__bangsUserScript = true;
-  var VERSION = "1.0.1";
+  var VERSION = "1.1.0";
 
   function logPref(key, value) {
     try { Services.prefs.setStringPref("bangs." + key, String(value)); } catch (e) {}
