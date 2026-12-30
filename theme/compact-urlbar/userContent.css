@@ -10,56 +10,60 @@
 @-moz-document url-prefix(about:) {
   :root {
     color-scheme: dark !important;
-    scrollbar-color: #ffffff #000000 !important;
+    /* Riceable palette, defaults = shipped black/white. Keep in sync
+       with --bb-bg/--bb-fg in userChrome.css when overriding. */
+    --bb-bg: #000 !important;
+    --bb-fg: #fff !important;
+    scrollbar-color: var(--bb-fg) var(--bb-bg) !important;
 
     /* In-content page tokens */
-    --in-content-page-background: #000000 !important;
-    --in-content-page-color: #ffffff !important;
-    --in-content-text-color: #ffffff !important;
-    --in-content-subheading-text-color: #ffffff !important;
-    --in-content-secondary-text-color: #ffffff !important;
-    --in-content-box-background: #000000 !important;
-    --in-content-box-info-background: #000000 !important;
-    --in-content-border-color: #ffffff !important;
-    --in-content-border-hover: #ffffff !important;
-    --in-content-button-background: #000000 !important;
-    --in-content-button-background-hover: #000000 !important;
-    --in-content-button-background-active: #000000 !important;
-    --in-content-button-text-color: #ffffff !important;
-    --in-content-primary-button-background: #ffffff !important;
-    --in-content-primary-button-background-hover: #ffffff !important;
-    --in-content-primary-button-background-active: #ffffff !important;
-    --in-content-primary-button-text-color: #000000 !important;
-    --in-content-accent-color: #ffffff !important;
-    --in-content-accent-color-active: #ffffff !important;
-    --in-content-link-color: #ffffff !important;
-    --in-content-link-color-hover: #ffffff !important;
-    --in-content-link-color-active: #ffffff !important;
-    --in-content-table-background: #000000 !important;
-    --in-content-table-border-color: #ffffff !important;
-    --in-content-table-header-background: #000000 !important;
+    --in-content-page-background: var(--bb-bg) !important;
+    --in-content-page-color: var(--bb-fg) !important;
+    --in-content-text-color: var(--bb-fg) !important;
+    --in-content-subheading-text-color: var(--bb-fg) !important;
+    --in-content-secondary-text-color: var(--bb-fg) !important;
+    --in-content-box-background: var(--bb-bg) !important;
+    --in-content-box-info-background: var(--bb-bg) !important;
+    --in-content-border-color: var(--bb-fg) !important;
+    --in-content-border-hover: var(--bb-fg) !important;
+    --in-content-button-background: var(--bb-bg) !important;
+    --in-content-button-background-hover: var(--bb-bg) !important;
+    --in-content-button-background-active: var(--bb-bg) !important;
+    --in-content-button-text-color: var(--bb-fg) !important;
+    --in-content-primary-button-background: var(--bb-fg) !important;
+    --in-content-primary-button-background-hover: var(--bb-fg) !important;
+    --in-content-primary-button-background-active: var(--bb-fg) !important;
+    --in-content-primary-button-text-color: var(--bb-bg) !important;
+    --in-content-accent-color: var(--bb-fg) !important;
+    --in-content-accent-color-active: var(--bb-fg) !important;
+    --in-content-link-color: var(--bb-fg) !important;
+    --in-content-link-color-hover: var(--bb-fg) !important;
+    --in-content-link-color-active: var(--bb-fg) !important;
+    --in-content-table-background: var(--bb-bg) !important;
+    --in-content-table-border-color: var(--bb-fg) !important;
+    --in-content-table-header-background: var(--bb-bg) !important;
 
     /* Input fields (search boxes etc.) */
-    --input-text-background-color: #000000 !important;
-    --input-text-color: #ffffff !important;
-    --input-border-color: #ffffff !important;
+    --input-text-background-color: var(--bb-bg) !important;
+    --input-text-color: var(--bb-fg) !important;
+    --input-border-color: var(--bb-fg) !important;
 
     /* Generic design tokens used by newer about: pages */
-    --background-color-canvas: #000000 !important;
-    --background-color-box: #000000 !important;
-    --text-color: #ffffff !important;
-    --border-color: #ffffff !important;
-    --color-accent-primary: #ffffff !important;
-    --color-accent-primary-hover: #ffffff !important;
-    --color-accent-primary-active: #ffffff !important;
-    --button-background-color-primary: #ffffff !important;
-    --button-background-color-primary-hover: #ffffff !important;
-    --button-background-color-primary-active: #ffffff !important;
-    --button-text-color-primary: #000000 !important;
-    --button-text-color-primary-hover: #000000 !important;
-    --button-text-color-primary-active: #000000 !important;
-    --link-color: #ffffff !important;
-    --focus-outline-color: #ffffff !important;
+    --background-color-canvas: var(--bb-bg) !important;
+    --background-color-box: var(--bb-bg) !important;
+    --text-color: var(--bb-fg) !important;
+    --border-color: var(--bb-fg) !important;
+    --color-accent-primary: var(--bb-fg) !important;
+    --color-accent-primary-hover: var(--bb-fg) !important;
+    --color-accent-primary-active: var(--bb-fg) !important;
+    --button-background-color-primary: var(--bb-fg) !important;
+    --button-background-color-primary-hover: var(--bb-fg) !important;
+    --button-background-color-primary-active: var(--bb-fg) !important;
+    --button-text-color-primary: var(--bb-bg) !important;
+    --button-text-color-primary-hover: var(--bb-bg) !important;
+    --button-text-color-primary-active: var(--bb-bg) !important;
+    --link-color: var(--bb-fg) !important;
+    --focus-outline-color: var(--bb-fg) !important;
 
     /* Square-corner tokens (about: buttons, cards, fields, dialogs) */
     --border-radius-xsmall: 0 !important;
@@ -75,15 +79,15 @@
     --dialog-border-radius: 0 !important;
 
     /* New tab page (background colour sits under any wallpaper image) */
-    --newtab-background-color: #000000 !important;
-    --newtab-text-primary-color: #ffffff !important;
-    --newtab-primary-action-background: #ffffff !important;
-    --newtab-card-background-color: #000000 !important;
+    --newtab-background-color: var(--bb-bg) !important;
+    --newtab-text-primary-color: var(--bb-fg) !important;
+    --newtab-primary-action-background: var(--bb-fg) !important;
+    --newtab-card-background-color: var(--bb-bg) !important;
   }
 
   ::selection {
-    background-color: #ffffff !important;
-    color: #000000 !important;
+    background-color: var(--bb-fg) !important;
+    color: var(--bb-bg) !important;
   }
 
   /* Square corners on about: pages, whatever token a widget reads */

@@ -21,6 +21,14 @@
   --toolbarbutton-padding-outer: 1px !important;
   --bookmark-block-padding: 2px !important;
 
+  /* Riceable palette. Defaults are the shipped monochrome black/white;
+     override any of these in a later snippet appended to your copy of
+     this file (see theme README "Rice your palette"). */
+  --bb-bg: #000000 !important;
+  --bb-fg: #ffffff !important;
+  --bb-fg-dim: #bbbbbb !important;
+  --bb-border: #444444 !important;
+
   /* Square corners (tokens a given build does not use are inert) */
   --border-radius-xsmall: 0 !important;
   --border-radius-small: 0 !important;
@@ -39,8 +47,8 @@
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: wrap !important;
-  background: #000000 !important;
-  color: #ffffff !important;
+  background: var(--bb-bg) !important;
+  color: var(--bb-fg) !important;
   border: none !important;
   box-shadow: none !important;
 }
@@ -70,14 +78,14 @@
    grey there read as grey bars; black blends with dark pages. The
    insets themselves only disappear under XWayland (no CSD). */
 #main-window {
-  background: #000000 !important;
+  background: var(--bb-bg) !important;
 }
 /* Springs would flex the nav-bar out to full width and wrap the row */
 #nav-bar .toolbarspring { display: none !important; }
 #PersonalToolbar {
   order: 4;
   flex-basis: 100%;
-  background: #000000 !important;
+  background: var(--bb-bg) !important;
 }
 /* URL bar width in the row: explicit nav-bar width (its customization
    target fills it, and native flex:1 on the urlbar-container would let
@@ -93,6 +101,16 @@
    260px to taste. */
 #nav-bar {
   width: min(260px, 45vw) !important;
+}
+/* Domainbar companion (domainbar.uc.js, installed with the theme):
+   when it has measured the hostname it flags #nav-bar with
+   .bb-domainbar-active and sets --bb-domain-width. This rule is the
+   same unfocused sizing as the @supports block below, but unguarded,
+   so the domain hug also works on builds without field-sizing. */
+#nav-bar.bb-domainbar-active:has(#urlbar[pageproxystate="valid"]:not([focused])) {
+  width: var(--bb-domain-width, auto) !important;
+  min-width: var(--bb-domain-width, min(200px, 45vw)) !important;
+  max-width: min(300px, 50vw) !important;
 }
 #urlbar-container {
   flex: 1 1 auto !important;
@@ -186,10 +204,10 @@
   box-shadow: none !important;
 }
 .tabbrowser-tab[selected] .tab-background {
-  box-shadow: inset 0 0 0 1px #ffffff !important;
+  box-shadow: inset 0 0 0 1px var(--bb-fg) !important;
 }
-.tabbrowser-tab .tab-content { color: #bbbbbb !important; }
-.tabbrowser-tab[selected] .tab-content { color: #ffffff !important; }
+.tabbrowser-tab .tab-content { color: var(--bb-fg-dim) !important; }
+.tabbrowser-tab[selected] .tab-content { color: var(--bb-fg) !important; }
 
 /* Tab numbers in the close-button spot: the × is never clicked here
    (Ctrl+W / middle-click instead), so its spot shows the tab's plain
@@ -200,17 +218,18 @@
    consume their numbers, matching keybind order. The flex display
    also overrides closebuttons="activetab" hiding, so every tab
    shows its number. Hovering a tab brings the real × back (the
-   button still closes). Horizontal tabs only; vertical untouched. */
-#tabbrowser-tabs[orient="horizontal"] { counter-reset: bfb-tabnum; }
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab { counter-increment: bfb-tabnum; }
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab .tab-close-button:not([pinned]) {
+   button still closes). Horizontal and vertical tabs (Zen/Firefox
+   sidebars included) get numbers. */
+#tabbrowser-tabs:is([orient="horizontal"], [orient="vertical"]) { counter-reset: bfb-tabnum; }
+#tabbrowser-tabs:is([orient="horizontal"], [orient="vertical"]) .tabbrowser-tab { counter-increment: bfb-tabnum; }
+#tabbrowser-tabs:is([orient="horizontal"], [orient="vertical"]) .tabbrowser-tab .tab-close-button:not([pinned]) {
   list-style-image: none !important;
   padding: 0 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
 }
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:hover .tab-close-button:not([pinned]) {
+#tabbrowser-tabs:is([orient="horizontal"], [orient="vertical"]) .tabbrowser-tab:hover .tab-close-button:not([pinned]) {
   list-style-image: url(resource://content-accessible/close-12.svg) !important;
 }
 /* The number lives on .tab-content::after, NOT on the close button:
@@ -223,7 +242,7 @@
    the button box. Colour inherits from .tab-content (#bbb inactive,
    white when selected, as set above); pointer-events:none keeps
    clicks landing on the button. */
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned]) .tab-content::after {
+#tabbrowser-tabs:is([orient="horizontal"], [orient="vertical"]) .tabbrowser-tab:not([pinned]) .tab-content::after {
   content: counter(bfb-tabnum);
   position: absolute;
   inset-inline-end: calc(var(--tab-padding-inline) / 2);
@@ -239,16 +258,16 @@
   line-height: 1 !important;
   pointer-events: none !important;
 }
-#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:hover .tab-content:not([pinned])::after {
+#tabbrowser-tabs:is([orient="horizontal"], [orient="vertical"]) .tabbrowser-tab:hover .tab-content:not([pinned])::after {
   display: none !important;
 }
 
 /* URL bar: black field, white 13px text (matches tab label size) */
 #urlbar-input { font-size: 13px !important; }
-#urlbar .urlbar-background { background: #000000 !important; }
+#urlbar .urlbar-background { background: var(--bb-bg) !important; }
 #urlbar[open] .urlbar-background {
-  background: #000000 !important;
-  border: 1px solid #444444 !important;
+  background: var(--bb-bg) !important;
+  border: 1px solid var(--bb-border) !important;
 }
 
 /* --- Hides: everything left of / inside the URL bar --- */

@@ -131,6 +131,8 @@ in
           ../theme/compact-urlbar/userChrome.css;
         "${root}/${profile}/chrome/userContent.css".source =
           ../theme/compact-urlbar/userContent.css;
+        "${root}/${profile}/chrome/JS/domainbar.uc.js".source =
+          ../theme/compact-urlbar/domainbar.uc.js;
       }) profiles))
       # Stylesheets pref for non-HM-managed browsers (explicit profiles):
       # a one-line user.js. Existing user.js files are backed up by
@@ -187,6 +189,7 @@ in
               if [ "${if cfg.theme.enable then "1" else "0"}" = "1" ]; then
                 cp -f ${../theme/compact-urlbar/userChrome.css} "$dir/chrome/userChrome.css"
                 cp -f ${../theme/compact-urlbar/userContent.css} "$dir/chrome/userContent.css"
+                cp -f ${../theme/compact-urlbar/domainbar.uc.js} "$dir/chrome/JS/domainbar.uc.js"
                 prefline='user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
                 if grep -q 'legacyUserProfileCustomizations.stylesheets' "$dir/user.js" 2>/dev/null; then
                   :

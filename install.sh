@@ -36,7 +36,7 @@ for f in dist/bangs.uc.js dist/bangs.json bootstrap.js; do
   [ -f "$ROOT/$f" ] || { echo "missing $f — please download/clone the full repo again (all needed files are included)" >&2; exit 1; }
 done
 if [ "$THEME" = 1 ]; then
-  for f in theme/compact-urlbar/userChrome.css theme/compact-urlbar/userContent.css; do
+  for f in theme/compact-urlbar/userChrome.css theme/compact-urlbar/userContent.css theme/compact-urlbar/domainbar.uc.js; do
     [ -f "$ROOT/$f" ] || { echo "missing $f — please download/clone the full repo again" >&2; exit 1; }
   done
 fi
@@ -154,6 +154,7 @@ install_profile() { # dir
     echo "== theme: $dir"
     backup "$dir/chrome/userChrome.css"; run cp "$ROOT/theme/compact-urlbar/userChrome.css" "$dir/chrome/userChrome.css"
     backup "$dir/chrome/userContent.css"; run cp "$ROOT/theme/compact-urlbar/userContent.css" "$dir/chrome/userContent.css"
+    backup "$dir/chrome/JS/domainbar.uc.js"; run cp "$ROOT/theme/compact-urlbar/domainbar.uc.js" "$dir/chrome/JS/domainbar.uc.js"
     local uj="$dir/user.js" prefline='user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
     if [ -f "$uj" ] && grep -q 'legacyUserProfileCustomizations.stylesheets' "$uj"; then echo "  user.js already enables stylesheets";
     elif [ -f "$uj" ]; then backup "$uj"; run_sh "printf '%s\n' '$prefline' >> '$uj'";
@@ -175,7 +176,7 @@ uninstall_program() { # dir
 uninstall_profile() { # dir
   local dir="$1"; echo "== uninstall profile: $dir"
   local f bak
-  for f in "$dir/chrome/JS/bangs.uc.js" "$dir/chrome/bangs.json"; do
+  for f in "$dir/chrome/JS/bangs.uc.js" "$dir/chrome/JS/domainbar.uc.js" "$dir/chrome/bangs.json"; do
     [ -f "$f" ] || continue
     bak=$(ls -t "$f".bak-* 2>/dev/null | head -1 || true)
     if [ -n "$bak" ]; then run cp "$bak" "$f"; echo "  restored $bak"; else run rm -f "$f"; fi

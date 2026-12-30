@@ -141,6 +141,8 @@ function Install-Profile($dir) {
       $dst = Join-Path $dir "chrome\$css"; Backup $dst
       Run { Copy-Item (Join-Path $Root "theme\compact-urlbar\$css") $dst -Force } "cp $css"
     }
+    $dstDomain = Join-Path $jsDir 'domainbar.uc.js'; Backup $dstDomain
+    Run { Copy-Item (Join-Path $Root 'theme\compact-urlbar\domainbar.uc.js') $dstDomain -Force } "cp domainbar.uc.js"
     $uj = Join-Path $dir 'user.js'; $pref = 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
     if ((Test-Path $uj) -and (Select-String -Path $uj -Pattern 'legacyUserProfileCustomizations.stylesheets' -Quiet)) { Say '  user.js already enables stylesheets' }
     elseif (Test-Path $uj) { Backup $uj; Run { Add-Content -Path $uj -Value $pref -Encoding ascii } 'append stylesheets pref to user.js' }
@@ -175,7 +177,7 @@ function Uninstall-Program($dir) {
 }
 function Uninstall-Profile($dir) {
   Say "== uninstall profile: $dir"
-  $rels = @('chrome\JS\bangs.uc.js','chrome\bangs.json')
+  $rels = @('chrome\JS\bangs.uc.js','chrome\JS\domainbar.uc.js','chrome\bangs.json')
   if ($Theme) { $rels += @('chrome\userChrome.css','chrome\userContent.css') }
   foreach ($rel in $rels) {
     $f = Join-Path $dir $rel
@@ -199,7 +201,7 @@ function Do-Browser($name) {
   Say "== ${name}: done"
 }
 
-if ($Theme) { foreach ($f in @('theme\compact-urlbar\userChrome.css','theme\compact-urlbar\userContent.css')) { if (-not (Test-Path (Join-Path $Root $f))) { throw "missing $f - clone the repo" } } }
+if ($Theme) { foreach ($f in @('theme\compact-urlbar\userChrome.css','theme\compact-urlbar\userContent.css','theme\compact-urlbar\domainbar.uc.js')) { if (-not (Test-Path (Join-Path $Root $f))) { throw "missing $f - clone the repo" } } }
 foreach ($f in @('dist\bangs.uc.js','dist\bangs.json','bootstrap.js')) {
   if (-not (Test-Path (Join-Path $Root $f))) { throw "missing $f — clone the repo (dist/ is committed)" }
 }

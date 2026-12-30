@@ -32,18 +32,31 @@ Requires `toolkit.legacyUserProfileCustomizations.stylesheets = true`
 (both installers set it for you) and a browser restart.
 
 Files: `userChrome.css` (browser chrome: layout, tabs, URL bar, hides),
-`userContent.css` (about: pages + square corners everywhere).
+`userContent.css` (about: pages + square corners everywhere),
+`domainbar.uc.js` (hostname-width companion for the URL hug, installed
+to `chrome/JS/` by `--theme` and loaded by the bootstrap when present).
 
 ## Notes
 
 - Tab close buttons show the tab's position number instead of `×`
   (Ctrl+1..8 select tabs 1-8, Ctrl+9 the last tab; past 9 it's plain
-  position). Hovering a tab brings the `×` back and the button still
+  position), in horizontal and vertical (Zen/Firefox sidebar) tab
+  strips. Hovering a tab brings the `×` back and the button still
   closes; pinned tabs keep their hidden close button but still count.
-- The URL-hug CSS reads an optional `--bb-domain-width` variable that a
-  `domainbar.uc.js` companion script would set on `#nav-bar` (hostname-
-  only display). That companion doesn't exist yet, so the variable is
-  unset and the clamped hug (200–300px unfocused) applies. Harmless.
+- The URL hug: `domainbar.uc.js` measures the current hostname and
+  sets `--bb-domain-width` (+ `.bb-domainbar-active`) on `#nav-bar`,
+  so the unfocused bar hugs the domain exactly (path clipped) within
+  the 200–300px clamp. Without the script — or without
+  `field-sizing: content`, where the class rule carries the sizing —
+  the clamped hug/fixed base applies as before.
+- Rice your palette: colours are variables with the shipped
+  black/white/monochrome as defaults — `--bb-bg`, `--bb-fg`,
+  `--bb-fg-dim`, `--bb-border` in `userChrome.css` (defaults #000 /
+  #fff / #bbb / #444, unchanged). Override by appending e.g.
+  `:root { --bb-bg: #111418 !important; --bb-fg: #e6e6e6 !important; --bb-fg-dim: #9aa3ad !important; --bb-border: #3a3a3a !important; }`
+  to your installed `userChrome.css`, plus `--bb-bg`/`--bb-fg` in
+  `userContent.css` to match about: pages. Re-append after reinstall
+  (the installer replaces both files, backing yours up first).
 - Tune the base URL bar width (`260px` in `userChrome.css`, `#nav-bar`
   width) to taste; the hug caps are documented inline in the CSS.
 - Optional urlbar behaviour prefs this setup was photographed with

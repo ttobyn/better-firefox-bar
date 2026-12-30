@@ -7,7 +7,8 @@
 //    are loadable via chrome://userscripts/ (file:// is untrusted for
 //    subscript loading; eval() is CSP-blocked in chrome windows).
 // 2. For every browser window (poll for windowtype, which is unset at
-//    domwindowopened time), load chrome/JS/bangs.uc.js into the window.
+//    domwindowopened time), load chrome/JS/bangs.uc.js into the window,
+//    plus chrome/JS/domainbar.uc.js when the theme installed it.
 try {
   const dirSvc = Cc["@mozilla.org/file/directory_service;1"].getService(Ci.nsIProperties);
   const manifestFile = dirSvc.get("UChrm", Ci.nsIFile);
@@ -38,6 +39,17 @@ try {
             Services.scriptloader.loadSubScriptWithOptions(
               "chrome://userscripts/content/bangs.uc.js",
               { target: win, ignoreCache: true });
+            try {
+              const dirSvc = Cc["@mozilla.org/file/directory_service;1"].getService(Ci.nsIProperties);
+              const domainbarFile = dirSvc.get("UChrm", Ci.nsIFile);
+              domainbarFile.append("JS");
+              domainbarFile.append("domainbar.uc.js");
+              if (domainbarFile.exists()) {
+                Services.scriptloader.loadSubScriptWithOptions(
+                  "chrome://userscripts/content/domainbar.uc.js",
+                  { target: win, ignoreCache: true });
+              }
+            } catch (e) {}
           } catch (e) {
             try { Services.prefs.setStringPref("bangs.loaderror", String(e)); } catch (_) {}
           }
