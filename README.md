@@ -35,11 +35,14 @@ Home Manager: import `better-firefox-bar.homeManagerModules.default`, enable `pr
 ## Use
 
 - `!g cats` + Enter — search
-- `!g` + Tab — chip, type query, Enter (Esc cancels)
+- `!g` + Tab — chip, type query, Enter (Esc cancels, click chip edits trigger); chip + query survive switching tabs and back
 - `cats !w` + Enter — trailing bang works too
 - type query first, then prepend `!r ` at the start + Tab — chip shows Reddit with the query kept (same for `cats !w` + Tab)
+- type an incomplete bang (`!yo`, `cats !yo`) — completion popup; ↑/↓ + Enter/Tab or click to chip. Bare `!` lists recent/common bangs
+- inside a chip, type another bang (`!yt `) to retarget keeping the query; Alt+↑/↓ cycles recent bangs; Tab submits
+- `!!g cats` — literal search for that text; a URL-shaped query navigates directly; a mistyped bang (`!githb cats`) chips the closest known bang
 
-`!g` Google · `!w` Wikipedia · `!yt` YouTube · `!gh` GitHub · `!r` Reddit · `!a` Amazon. Verify: `!g`+Tab shows a chip, or `about:config` → `bangs.loaded` / `bangs.version` (1.1.1).
+`!g` Google · `!w` Wikipedia · `!yt` YouTube · `!gh` GitHub · `!r` Reddit · `!a` Amazon. Verify: `!g`+Tab shows a chip, or `about:config` → `bangs.loaded` / `bangs.version` (1.2.0). Prefs: `bangs.favicons=false` = text-only chips (non-seeded bangs use Firefox's cached favicon only and never fetch one).
 
 ## Theme
 
